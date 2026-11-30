@@ -1,0 +1,17 @@
+Model: "SentimentBiLSTM"
+============================================================================
+Layer (type)                     Output Shape                       Param #
+============================================================================
+embedding (Embedding)            (None, 64, 128)                    967,296
+embed_drop (Dropout)             (None, 64, 128)                          0
+bilstm (LSTM)                    (None, 64, 128)                    198,656
+masked_mean_max_pool             (None, 256)                              0
+fc1 (Linear)                     (None, 64)                          16,448
+relu (ReLU)                      (None, 64)                               0
+head_drop (Dropout)              (None, 64)                               0
+fc_out (Linear)                  (None, 3)                              195
+============================================================================
+Total params: 1,182,595
+Trainable params: 1,182,595
+Non-trainable params: 0
+============================================================================
