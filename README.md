@@ -3,11 +3,11 @@
 Klasifikasi Sentimen Pengguna terhadap Aplikasi AI Chatbot di Indonesia Menggunakan Pendekatan Deep Learning
  
 **Nama Mahasiswa:**  
-1. Iqbal Abdullah  
-2. Rindy Cantika Agustina Putri  
+Iqbal Abdullah  
+Rindy Cantika Agustina Putri  
 **NIM:**  
-1. 244311044  
-2. 244311057  
+244311044  
+244311057  
 - **Program Studi:** Teknologi Rekayasa Perangkat Lunak
 - **Mata Kuliah:** Data Science
 - **Dosen Pengampu:** Gus Nanang Syaifuddin, S.Kom., M.Kom.  
@@ -120,7 +120,7 @@ Pada tahap **L**, masalah dirumuskan sebagai klasifikasi teks multikelas (positi
  
 #### **Model 2 – Advanced / ML Model**
  
-**XGBoost (Extreme Gradient Boosting)** dengan fitur TF-IDF dan fitur numerik tambahan (`contentLength`). Model ini dipilih karena menerapkan teknik *gradient boosting* yang membangun pohon keputusan secara sekuensial untuk memperbaiki kesalahan prediksi pohon sebelumnya, sehingga mampu menangkap pola interaksi non-linier antar fitur kata dan panjang teks.
+**XGBoost (Extreme Gradient Boosting)** dengan fitur TF-IDF dan fitur numerik tambahan (`contentLength` dan `n_excl`). Model ini dipilih karena menerapkan teknik *gradient boosting* yang membangun pohon keputusan secara sekuensial untuk memperbaiki kesalahan prediksi pohon sebelumnya, sehingga mampu menangkap pola interaksi non-linier antar fitur kata dan panjang teks.
  
 #### **Model 3 – Deep Learning Model (WAJIB)**
  
@@ -198,13 +198,13 @@ Dataset tidak seimbang: positif 47,7%, negatif 36,7%, netral hanya 15,7%. Kompos
 **Insight:**  
 Median jumlah kata ulasan negatif (11) dan netral (9) lebih dari dua kali ulasan positif (4). Rata-rata panjangnya juga berbeda (negatif 107,6; netral 97,7; positif 59,4 karakter). Pengguna yang puas cenderung menulis singkat ("bagus", "mantap"), sedangkan pengguna yang kecewa menjelaskan masalahnya. Panjang teks karenanya menjadi sinyal yang berguna (dasar pemakaian `contentLength` pada XGBoost), dan distribusinya sangat miring ke kanan sehingga panjang sekuens Bi-LSTM perlu dibatasi (*truncation*).
  
-#### Visualisasi 3: Kata Paling Sering Muncul per Kelas
- 
+#### Visualisasi 3: Kata Paling Sering vs Kata Paling Khas per Kelas
+
 ![Kata teratas per kelas](reports/figures/eda_03_kata_teratas.png)
- 
+
 **Insight:**  
-Kata "tidak" dan "tapi" masuk kata teratas di **ketiga** kelas, sehingga negasi dan kontras tidak boleh dibuang sebagai *stopword* dan model berbasis kata tunggal akan kesulitan membedakannya; hal ini mendukung pemakaian bigram pada TF-IDF dan Bi-LSTM yang menangkap urutan kata. Kelas negatif ditandai kata keluhan atas perubahan ("malah", "makin", "padahal", "update", "sekarang", "dulu"), sedangkan positif ditandai "bagus", "membantu", "suka". Kemunculan kata Inggris seperti "the" menunjukkan *code-mixing*.
- 
+Baris atas (frekuensi mentah) menunjukkan kata umum seperti "tidak" dan "tapi" muncul di **ketiga** kelas, sehingga kata itu sendiri tidak membedakan kelas. Maknanya bergantung pada kombinasi kata (misalnya "tidak bagus" lawan "bagus"), sehingga negasi tidak boleh dibuang sebagai *stopword* dan bigram (TF-IDF) serta Bi-LSTM yang menangkap urutan kata dipakai. Baris bawah (log-odds) menampilkan kata yang benar-benar khas per kelas: negatif ditandai kata umpatan dan keluhan ("payah", "sampah", "bodoh"), positif ditandai pujian ("mantap", "membantu", "keren", "best"), sedangkan kelas netral **tidak memiliki kosakata khas yang jelas** (kata-katanya jarang dan beragam). Ini memperkuat dugaan bahwa kelas netral paling sulit diprediksi. Kemunculan kata Inggris ("nice", "best", "anymore") menunjukkan *code-mixing*.
+
 ---
  
 ## 5. DATA PREPARATION **[L]**
@@ -244,7 +244,7 @@ Fitur ini dipakai XGBoost bersama `contentLength`. Fitur dihitung dari teks asli
 | Emoji diubah menjadi token teks (`emo_jempol_ke_atas`) memakai pustaka `emoji` | Emoji membawa sentimen kuat (2.659 ulasan memuat emoji) dan akan hilang jika sekadar dihapus |
 | Karakter berulang diringkas maksimal 2 ("baguuus" → "bagus") | Mengurangi variasi kosakata akibat penekanan |
 | Hapus tanda baca dan simbol | Mengurangi *noise* |
-| Normalisasi bahasa gaul dengan kamus (±55 entri, mis. gak→tidak, bgt→banget, yg→yang) | Menyatukan ejaan tidak baku (±27,7% ulasan) |
+| Normalisasi bahasa gaul dengan kamus (52 entri, mis. gak→tidak, bgt→banget, yg→yang) | Menyatukan ejaan tidak baku (±27,7% ulasan) |
 | **Stopword tidak dihapus** | Kata negasi ("tidak", "bukan", "kurang") menentukan polaritas (lihat Visualisasi 3) |
 | **Stemming tidak dilakukan** | Stemmer baku (mis. Sastrawi) kurang andal untuk bahasa gaul; model akan dicoba tanpa stemming terlebih dahulu dan dapat dievaluasi ulang pada iterasi di Bab 7.5 |
  
@@ -255,7 +255,7 @@ Fitur ini dipakai XGBoost bersama `contentLength`. Fitur dihitung dari teks asli
 | Linear SVM, XGBoost | TF-IDF | `ngram_range=(1,2)`, `max_features=20000`, `min_df=2`, `sublinear_tf=True` |
 | XGBoost | Gabungan TF-IDF + fitur numerik | Scaling tidak diperlukan (model berbasis pohon tidak sensitif skala) |
 | Bi-LSTM | Tokenisasi → indeks kata → *padding* | Kosakata: kata dengan frekuensi ≥ 2 di data training (7.555 kata) + token `<OOV>`; `max_len = 64` (persentil ke-95 panjang teks = 62 kata, maks. 103); *padding/truncating* di akhir; *embedding layer* dilatih dari awal |
-| Semua | *Label encoding* | negatif = 0, netral = 1, positif = 2; di-*one-hot* untuk Bi-LSTM (*categorical cross-entropy*) |
+| Semua | *Label encoding* | negatif = 0, netral = 1, positif = 2; pada Bi-LSTM berupa indeks kelas yang langsung dipakai `CrossEntropyLoss` |
   
 ### 5.4 Data Splitting
  
@@ -287,7 +287,7 @@ Setelah pembersihan, rasio kelas terbesar : terkecil pada data training adalah 2
 | netral | 2,0379 |
 | positif | 0,8219 |
  
-- Linear SVM: `class_weight='balanced'`; XGBoost: `sample_weight` dari bobot di atas; Bi-LSTM: argumen `class_weight` pada `fit`.
+- Linear SVM: `class_weight='balanced'`; XGBoost: `sample_weight` dari bobot di atas; Bi-LSTM: parameter `weight` pada `CrossEntropyLoss`.
 - **Alasan tidak memakai SMOTE/*undersampling*:** SMOTE pada TF-IDF yang *sparse* menghasilkan sampel sintetis yang bukan teks nyata, sedangkan *undersampling* membuang sekitar 60% data kelas mayoritas. *Class weight* tidak mengubah data dan setara dengan penalti kesalahan lebih besar pada kelas netral.
 - Validation dan test **tidak diseimbangkan** agar mencerminkan distribusi nyata; evaluasi memakai F1 macro dan *confusion matrix*.
 ### 5.6 Ringkasan Data Preparation
@@ -372,22 +372,25 @@ y_pred_val_baseline = model_baseline.predict(X_val_tfidf)
  
 **Hasil evaluasi awal pada validation set (3.398 sampel; test set tidak dipakai):**
 ```
-- Training Time: 2.14s | Inference Time (val): 0.008s
-- Train Accuracy: 0.9489 | Train Macro F1: 0.9434
+- Training Time: 0.20s | Inference Time (val): 0.0015s
+- Train Accuracy: 0.9490 | Train Macro F1: 0.9435
 - Val Accuracy: 0.6530
-- Val Macro Precision: 0.5699
-- Val Macro Recall: 0.5703
-- Val Macro F1-Score: 0.5699
-- Val Weighted F1-Score: 0.6494
+- Val Macro Precision: 0.5704
+- Val Macro Recall: 0.5706
+- Val Macro F1-Score: 0.5703
+- Val Weighted F1-Score: 0.6495
 ```
 
 | Kelas   | Precision | Recall | F1-Score | Support |
 | ------- | --------- | ------ | -------- | ------- |
-| negatif | 0.7134    | 0.7261 | 0.7197   | 1.464   |
-| netral  | 0.2704    | 0.2446 | 0.2568   | 556     |
-| positif | 0.7260    | 0.7402 | 0.7330   | 1.378   |
+| negatif | 0.7131    | 0.7268 | 0.7199   | 1.464   |
+| netral  | 0.2718    | 0.2464 | 0.2585   | 556     |
+| positif | 0.7261    | 0.7388 | 0.7324   | 1.378   |
 
-Model membedakan kelas positif (F1 0.7330) dan negatif (F1 0.7197) dengan cukup baik, tetapi lemah pada kelas netral (F1 0.2568). Terdapat gap besar sebesar 29,59 poin persentase antara skor training (0.9489) dan validasi (0.6530), yang mengindikasikan overfitting pada ruang fitur 20.000 dimensi dengan regularisasi default C=1.0.
+Model membedakan kelas positif (F1 0.7324) dan negatif (F1 0.7199) dengan cukup baik, tetapi lemah pada kelas netral (F1 0.2585). Terdapat gap besar sebesar 29,60 poin persentase antara skor training (0.9490) dan validasi (0.6530), yang mengindikasikan overfitting pada ruang fitur 20.000 dimensi dengan regularisasi default C=1.0.
+
+**Hasil Tuning Baseline (`notebooks/04_tuning_baseline_ml.ipynb`, Minggu 4):**  
+Dilakukan `GridSearchCV` 5-Fold Stratified CV pada `train.csv` (60 kandidat × 5 fold = 300 fit; `40.55s`) dengan parameter terbaik `tfidf__max_features=15000`, `tfidf__min_df=3`, `clf__C=0.2`, dan `clf__loss='squared_hinge'` (**Best 5-Fold CV Macro F1: 0.5824**). Pada `val.csv` (`test.csv` tidak dipakai), skor meningkat menjadi **Train Accuracy 0.8505**, **Val Accuracy 0.6763** (+2,33 poin), **Val Macro F1 0.5815** (+1,12 poin), dan **Val Weighted F1 0.6658**, sementara *gap* train–val turun dari 29,60 poin menjadi 17,42 poin. Model tersimpan di `models/baseline_linear_svm_tuned.joblib`.
  
 ### 6.2 Model 2 — ML / Advanced Model
  
@@ -414,7 +417,7 @@ Berdasarkan EDA (Bab 4.4), panjang ulasan (`contentLength`) berbeda tajam antar 
 #### 6.2.2 Hypothesis Space & Inductive Bias **[M]**
  
 - **Model family / arsitektur:** Additive ensemble pohon keputusan (Gradient Boosted Decision Trees).
-- **Hypothesis space:** Himpunan fungsi non-linear piecewise-constant hasil penjumlahan $M$ pohon regresi per kelas: $\hat{y}{i,k} = \text{softmax}(\sum{m=1}^{M} \eta f_{m,k}(\mathbf{x}i))$, dengan $f{m,k} \in \mathcal{F}_{\text{CART}}$ berkedalaman maksimal `max_depth`.
+- **Hypothesis space:** Himpunan fungsi non-linear piecewise-constant hasil penjumlahan $M$ pohon regresi per kelas: $\hat{y}_{i,k} = \text{softmax}\left(\sum_{m=1}^{M} \eta f_{m,k}(\mathbf{x}_i)\right)$, dengan $f_{m,k} \in \mathcal{F}_{\text{CART}}$ berkedalaman maksimal `max_depth`.
 - **Inductive bias / asumsi:** Batas keputusan dibentuk dari partisi ambang batas (axis-aligned splits) secara berjenjang pada nilai fitur TF-IDF dan numerik; kesalahan kompleks dapat didekati secara aditif oleh kumpulan weak learners dangkal.
 - **Perbandingan dengan baseline:** Linear SVM hanya menjumlahkan bobot kata secara independen (batas keputusan datar), sedangkan XGBoost dapat mempelajari aturan interaksi kondisional (mis. kombinasi kata positif + `contentLength` panjang + kata "tapi" yang mengarah ke netral/negatif).
 
@@ -451,172 +454,237 @@ y_pred_val_advanced = model_advanced.predict(X_val_xgb)
 
 | Model | Train Acc | Train Macro F1 | Val Acc | Val Macro Prec | Val Macro Rec | Val Macro F1 | Val Weighted F1 | Training Time | Inference Time (Val) |
 |-------|-----------|----------------|---------|----------------|---------------|--------------|-----------------|---------------|----------------------|
-| Baseline — Linear SVM (C=1.0) | 0.9489 | 0.9434 | 0.6530 | 0.5699 | 0.5703 | 0.5699 | 0.6494 | 2.14s | 0.008s |
-| Advanced — XGBoost (Initial) | 0.7239 | 0.6978 | 0.6001 | 0.5599 | 0.5573 | 0.5533 | 0.6144 | 781.92s (~13m 2s) | 0.345s |
+| Baseline — Linear SVM (C=1.0) | 0.9490 | 0.9435 | 0.6530 | 0.5704 | 0.5706 | 0.5703 | 0.6495 | 0.20s | 0.0015s |
+| Advanced — XGBoost (Initial) | 0.7253 | 0.6991 | 0.5989 | 0.5594 | 0.5572 | 0.5529 | 0.6132 | 15.63s | 0.0265s |
+
+*Waktu pelatihan dan inferensi bergantung pada perangkat dan dapat berbeda antar-run.*
+
+**F1-Score per kelas pada validation set:**
+
+| Kelas | Linear SVM (F1) | XGBoost Initial (F1) | Recall SVM | Recall XGBoost |
+|-------|-----------------|----------------------|------------|----------------|
+| negatif | 0.7199 | 0.6576 | 0.7268 | 0.6250 |
+| netral  | 0.2585 | 0.3148 | 0.2464 | 0.3921 |
+| positif | 0.7324 | 0.6865 | 0.7388 | 0.6546 |
 
 **Catatan perbandingan awal:**
-Pada konfigurasi awal sebelum tuning, **Linear SVM** masih unggul dibanding **XGBoost** di seluruh metrik validasi (Val Accuracy +5,30 poin, Val Macro F1 +1,65 poin, Val Weighted F1 +3,49 poin) dengan waktu pelatihan ~365x lebih cepat (2,14 detik vs 781,92 detik). Hasil ini selaras dengan kelemahan XGBoost pada Bab 6.2.1: pada matriks TF-IDF *sparse* berdimensi 20.000, pohon keputusan dengan `n_estimators=100` dan `max_depth=6` belum cukup menangkap seluruh fitur kata penting. Meski demikian, *gap* train–val XGBoost lebih kecil (12,39 poin vs 29,59 poin pada Linear SVM), sehingga performanya masih berpotensi ditingkatkan melalui *hyperparameter tuning* (`n_estimators`, `max_depth`, `colsample_bytree`, `subsample`, dan `learning_rate`) pada Minggu 4 (Bab 6.2.4).
+Pada konfigurasi awal sebelum tuning, **Linear SVM** masih unggul secara keseluruhan (Val Accuracy +5,41 poin, Val Macro F1 +1,73 poin, Val Weighted F1 +3,63 poin) dengan waktu pelatihan ±77x lebih cepat (0,20 detik vs 15,63 detik). Namun **XGBoost lebih baik pada kelas netral** (F1 0.3148 vs 0.2585; recall 0.3921 vs 0.2464) karena memakai `sample_weight` dan fitur numerik tambahan, sedangkan pada kelas negatif dan positif ia masih tertinggal dari Linear SVM. Hasil ini selaras dengan kelemahan XGBoost pada Bab 6.2.1: pada matriks TF-IDF *sparse* berdimensi 20.000, pohon dengan `n_estimators=100` dan `max_depth=6` belum cukup menangkap seluruh fitur kata penting. *Gap* train–val XGBoost lebih kecil (12,64 poin vs 29,60 poin pada Linear SVM), sehingga performanya masih berpotensi ditingkatkan melalui *hyperparameter tuning* (`n_estimators`, `max_depth`, `colsample_bytree`, `subsample`, dan `learning_rate`) pada Minggu 4 (Bab 6.2.4). Perlu dicatat bahwa baseline hanya memakai fitur TF-IDF, sedangkan XGBoost memakai TF-IDF ditambah `contentLength` dan `n_excl`, sehingga perbedaan performa mencerminkan gabungan pengaruh model dan fitur.
 
 #### 6.2.4 Optimization: Hyperparameter Tuning **[O]**
- 
-**Parameter yang digunakan:**
- 
-```
-[Tuliskan parameter penting, contoh:]
+
+**Parameter awal vs hasil tuning (`XGBClassifier` + `sample_weight`):**
+
+```text
+Initial (Minggu 3):
 - n_estimators: 100
-- max_depth: 10
+- max_depth: 6
 - learning_rate: 0.1
-- min_samples_split: 2
+- subsample: 1.0 | colsample_bytree: 1.0
+- reg_alpha: 0.0 | reg_lambda: 1.0 | min_child_weight: 1 | gamma: 0.0
+
+Tuned (Minggu 4 — best_params + early stopping):
+- n_estimators: 1500 (early_stopping_rounds=30 → berhenti optimal di iterasi 696, n_estimators_best=697)
+- max_depth: 6
+- learning_rate: 0.05
+- subsample: 0.7
+- colsample_bytree: 0.2
+- min_child_weight: 5
+- reg_alpha: 1.0
+- reg_lambda: 5.0
+- gamma: 0.0
 ```
- 
-**Hyperparameter Tuning (WAJIB minimal 1 metode sederhana):**
- 
-- Metode: [Grid Search / Random Search / Bayesian Optimization]
-- Search space: [rentang parameter yang dicoba]
-- Skema validasi: [k-fold CV / validation set]
-- Best parameters: [...]
-- Skor validasi sebelum vs sesudah tuning: [...]
+
+**Hyperparameter Tuning (`notebooks/04_tuning_advanced_ml.ipynb`):**
+
+- **Metode:** `RandomizedSearchCV` (`n_iter=15`, `scoring='f1_macro'`, `random_state=42`, `device='cuda'`) diikuti *refit* model terbaik dengan `early_stopping_rounds=30`.
+- **Search space:**
+  - `n_estimators`: `[200, 350, 500]`
+  - `max_depth`: `[4, 6, 8, 10]`
+  - `learning_rate`: `[0.05, 0.08, 0.1, 0.15]`
+  - `subsample`: `[0.7, 0.8, 0.9, 1.0]`
+  - `colsample_bytree`: `[0.2, 0.3, 0.5, 0.7]`
+  - `min_child_weight`: `[1, 3, 5]`
+  - `reg_alpha`: `[0.0, 0.1, 0.5, 1.0]`
+  - `reg_lambda`: `[1.0, 2.0, 5.0]`
+  - `gamma`: `[0.0, 0.1, 0.3]`
+- **Skema validasi:** `StratifiedKFold(n_splits=3, shuffle=True, random_state=42)` pada `train.csv` (15.859 sampel; total 45 *fit* dalam `318.89s`), lalu evaluasi dan *early stopping* pada `val.csv` (3.398 sampel). **`test.csv` tidak dipakai sama sekali.**
+- **Best parameters:** `subsample=0.7`, `reg_lambda=5.0`, `reg_alpha=1.0`, `min_child_weight=5`, `max_depth=6`, `learning_rate=0.05`, `gamma=0.0`, `colsample_bytree=0.2`, `n_estimators_best=697` (**Best 3-Fold CV Macro F1: 0.5587**).
+- **Skor validasi sebelum vs sesudah tuning (`val.csv`):**
+
+| Model | Train Acc | Val Acc | Train–Val Gap | Val Macro Prec | Val Macro Rec | Val Macro F1 | Val Weighted F1 |
+|-------|-----------|---------|---------------|----------------|---------------|--------------|-----------------|
+| XGBoost (Initial) | 0.7253 | 0.5989 | 12.64 poin | 0.5594 | 0.5572 | 0.5529 | 0.6132 |
+| XGBoost (Tuned) | **0.7455** | **0.6248** | **12.07 poin** | **0.5729** | **0.5711** | **0.5691** | **0.6359** |
+
 #### 6.2.5 Kontrol Overfitting **[O]**
- 
-[Jelaskan regularisasi/pembatasan kompleksitas yang dipakai, misal: max_depth, min_samples_leaf, early stopping pada boosting]
- 
+
+Untuk mencegah *overfitting* pada matriks fitur berdimensi tinggi (`20.002` fitur = 20.000 TF-IDF + 2 fitur numerik), tuning XGBoost menerapkan beberapa mekanisme regularisasi sekaligus:
+- **Regularisasi bobot daun L1 & L2 (`reg_alpha=1.0`, `reg_lambda=5.0`):** menekan bobot fitur kata yang jarang muncul dan memperhalus nilai prediksi daun.
+- **Subsampling fitur dan baris (`colsample_bytree=0.2`, `subsample=0.7`):** tiap pohon hanya melihat 20% fitur dan 70% sampel pelatihan sehingga pohon tidak bergantung pada segelintir token TF-IDF dominan.
+- **Pembatasan kompleksitas & bobot anak minimum (`max_depth=6`, `min_child_weight=5`, `learning_rate=0.05`):** membatasi kedalaman interaksi dan mencegah pemecahan daun pada sampel kecil, sementara *learning rate* kecil membuat pembaruan gradien lebih stabil.
+- **Early Stopping (`early_stopping_rounds=30` pada `eval_metric='mlogloss'`):** memantau *weighted multi-class log-loss* pada `val.csv` hingga maksimal 1.500 pohon dan berhenti optimal pada iterasi ke-696 (`best_val_mlogloss = 0.8904`, `n_estimators_best = 697`), seperti terlihat pada `reports/figures/xgb_tuning_learning_curve.png`. Hasilnya, *gap* akurasi train–val tetap terkendali di **12,07 poin** (lebih rendah dari 12,64 poin pada initial dan jauh di bawah Linear SVM baseline 29,60 poin).
+
+> **Catatan:** *validation set* dipakai untuk *early stopping*, sehingga skor validasi XGBoost sedikit lebih optimistis dibanding model yang hanya diseleksi dengan CV (mis. Linear SVM). Penilaian akhir yang adil dilakukan pada test set (Bab 7).
+
 #### 6.2.6 Hasil Model **[O → P]**
- 
-**[Tuliskan hasil pada validation set; evaluasi akhir dijelaskan di Bab 7]**
+
+**Hasil evaluasi `XGBoost (Tuned)` pada validation set (`val.csv`, 3.398 sampel; evaluasi akhir pada `test.csv` dijelaskan di Bab 7):**
+
+```text
+- Training Time (refit final + early stopping): 7.73s | Inference Time (val): 0.1026s
+- Train Accuracy: 0.7455 | Train Macro F1: 0.7184
+- Val Accuracy: 0.6248 (+2,59 poin vs Initial)
+- Val Macro Precision: 0.5729
+- Val Macro Recall: 0.5711
+- Val Macro F1-Score: 0.5691 (+1,62 poin vs Initial)
+- Val Weighted F1-Score: 0.6359 (+2,27 poin vs Initial)
+```
+
+| Kelas   | Precision | Recall | F1-Score | Support |
+| ------- | --------- | ------ | -------- | ------- |
+| negatif | 0.7149    | 0.6544 | 0.6833   | 1.464   |
+| netral  | 0.2657    | 0.3579 | 0.3050   | 556     |
+| positif | 0.7380    | 0.7010 | 0.7190   | 1.378   |
+
+Model hasil tuning tersimpan di `models/advanced_xgboost_tuned.joblib`, metrik di `models/val_metrics_advanced_tuned.json`, serta visualisasi kurva belajar dan *confusion matrix + top 15 gain feature importance* di `reports/figures/xgb_tuning_learning_curve.png` dan `reports/figures/xgb_tuned_confusion_importance.png`.
  
 ---
  
 ### 6.3 Model 3 — Deep Learning Model (WAJIB)
- 
+
 #### 6.3.1 Deskripsi Model **[M]**
- 
-**Nama Model:** [Nama arsitektur, misal: CNN / LSTM / MLP]
- 
+
+**Nama Model:** `SentimentBiLSTM` — 2-Layer Bidirectional LSTM dengan Masked Mean + Max Pooling (`notebooks/04_deep_learning_design.ipynb`)
+
 ** (Centang) Jenis Deep Learning: **
- 
+
 - [ ] Multilayer Perceptron (MLP) - untuk tabular
 - [ ] Convolutional Neural Network (CNN) - untuk image
-- [ ] Recurrent Neural Network (LSTM/GRU) - untuk sequential/text
+- [x] Recurrent Neural Network (LSTM/GRU) - untuk sequential/text
 - [ ] Transfer Learning - untuk image
 - [ ] Transformer-based - untuk NLP
 - [ ] Autoencoder - untuk unsupervised
 - [ ] Neural Collaborative Filtering - untuk recommender
+
 **Alasan Pemilihan:**  
-[Mengapa arsitektur ini cocok untuk dataset Anda?]
- 
+Dataset terdiri dari teks ulasan pendek berurutan (`MAX_LEN=64` token) dengan banyak pola negasi dan kontras sentimen (*"tidak bagus"*, *"belum bisa"*, *"sering error tapi membantu"*). Model berbasis TF-IDF memperlakukan kata secara terpisah (*bag-of-words/n-grams*), sedangkan Bidirectional LSTM membaca urutan kata dari kiri-ke-kanan dan kanan-ke-kiri sehingga mampu menangkap ketergantungan konteks dan makna frasa secara sekuensial.
+
 #### 6.3.2 Arsitektur Model, Hypothesis Space & Inductive Bias **[M]**
- 
-**Inductive bias arsitektur:** [misal: CNN → lokalitas & translation invariance; LSTM → ketergantungan sekuensial; MLP → tanpa asumsi struktur]  
-**Hypothesis space:** [kapasitas model: jumlah layer, unit, parameter]
- 
+
+**Inductive bias arsitektur:** Sequential dependency & bidirectional temporal context — representasi tiap token dipengaruhi konteks sebelum dan sesudahnya dengan *parameter sharing* sepanjang urutan waktu, lalu diringkas secara invarian terhadap posisi melalui *masked mean + max pooling*.  
+**Hypothesis space:** Himpunan fungsi klasifikasi sekuensial non-linear yang dibangun dari `Embedding(7557, 128)` → 2-layer Bi-LSTM (`hidden_dim=64` per arah → output `128`) → concat `masked_mean_pool + masked_max_pool` (`256`) → `Linear(256, 64)` + `ReLU` + `Dropout(0.4)` → `Linear(64, 3)`, dengan kapasitas total **1.182.595 parameter** (**1.182.595 trainable**).
+
 **Deskripsi Layer:**
- 
-[Jelaskan arsitektur secara detail atau buat tabel]
- 
-**Contoh:**
- 
-```
-1. Input Layer: shape (224, 224, 3)
-2. Conv2D: 32 filters, kernel (3,3), activation='relu'
-3. MaxPooling2D: pool size (2,2)
-4. Conv2D: 64 filters, kernel (3,3), activation='relu'
-5. MaxPooling2D: pool size (2,2)
-6. Flatten
-7. Dense: 128 units, activation='relu'
-8. Dropout: 0.5
-9. Dense: 10 units, activation='softmax'
- 
-Total parameters: [jumlah]
-Trainable parameters: [jumlah]
-```
- 
+
+1. **Input Token IDs:** shape `(batch_size, 64)` (`int64`, `padding_idx=0`)
+2. **Embedding (`nn.Embedding`):** `vocab_size=7.557`, `embed_dim=128`, `padding_idx=0` → output `(None, 64, 128)`, **967.296 params**
+3. **Embedding Dropout (`nn.Dropout`):** `p=0.3` → output `(None, 64, 128)`, **0 params**
+4. **Bi-LSTM (`nn.LSTM`):** `num_layers=2`, `hidden_size=64`, `bidirectional=True`, `dropout=0.3` → output `(None, 64, 128)`, **198.656 params**
+5. **Masked Mean + Max Pooling:** menggabungkan rata-rata dan nilai maksimum ter-masking (`x != <PAD>`) → output `(None, 256)`, **0 params**
+6. **Dense Hidden (`nn.Linear` + `ReLU` + `Dropout`):** `64` unit, `ReLU`, `Dropout(0.4)` → output `(None, 64)`, **16.448 params**
+7. **Output Layer (`nn.Linear`):** `3` unit (*negatif*, *netral*, *positif*) → output `(None, 3)`, **195 params**
+
+- **Total parameters:** `1.182.595`
+- **Trainable parameters:** `1.182.595`
+
 #### 6.3.3 Input & Preprocessing Khusus **[M]**
- 
-**Input shape:** [Sebutkan dimensi input]  
+
+**Input shape:** `(batch_size, 64)` (`int64`, panjang urutan tetap `MAX_LEN=64`)  
 **Preprocessing khusus untuk DL:**
- 
-- [Sebutkan preprocessing khusus seperti normalisasi, augmentasi, dll.]
+
+- **Tokenisasi & Vocabulary (`train-only`):** teks kolom `clean` dipecah berdasarkan spasi menjadi token, dipetakan menggunakan `models/vocab_bilstm.json` yang dibangun hanya dari `train.csv` dengan `MIN_FREQ=2` (`vocab_size = 7.557`, mencakup `<PAD>=0` dan `<OOV>=1`).
+- **Padding & Truncation:** setiap urutan token dipotong maksimal `64` token dan dipadding di kanan dengan `<PAD>=0` (`X_train_seq: (15.859, 64)`, `X_val_seq: (3.398, 64)`).
+- **Normalisasi & Augmentasi:** tidak diperlukan normalisasi fitur numerik maupun augmentasi teks pada desain awal (*sanity check*) karena input berupa indeks diskret ke layer `Embedding`.
+- **Penanganan Ketidakseimbangan Kelas:** `CrossEntropyLoss` diberi bobot kelas `[0.7736, 2.0379, 0.8219]` (`negatif`, `netral`, `positif`) sesuai `models/prep_config.json`.
+
 #### 6.3.4 Optimization: Konfigurasi Training **[O]**
- 
-**Training Configuration:**
- 
+
+**Training Configuration (Initial Sanity Check — Minggu 4):**
+
+```text
+- Optimizer: Adam (weight_decay=1e-4)
+- Learning rate: 1e-3
+- Loss function: CrossEntropyLoss (dengan class_weight [0.7736, 2.0379, 0.8219])
+- Metrics: Accuracy, Macro F1-Score, Weighted F1-Score
+- Batch size: 64
+- Epochs: 5 (sanity check awal end-to-end)
+- Validation set: val.csv terpisah (3.398 sampel; test.csv tidak dipakai)
+- Gradient clipping: clip_grad_norm_(max_norm=1.0)
+- Regularisasi: Dropout (0.3 embedding/LSTM, 0.4 head) + weight_decay=1e-4
 ```
-- Optimizer: Adam / SGD / RMSprop
-- Learning rate: [nilai]
-- Loss function: [categorical_crossentropy / mse / binary_crossentropy / etc.]
-- Metrics: [accuracy / mae / etc.]
-- Batch size: [nilai]
-- Epochs: [nilai]
-- Validation split: [nilai] atau menggunakan validation set terpisah
-- Callbacks: [EarlyStopping, ModelCheckpoint, ReduceLROnPlateau, etc.]
-- Regularisasi: [Dropout / L2 / BatchNorm / augmentasi]
-```
- 
-**Eksperimen optimasi (minimal 2 konfigurasi dibandingkan):**
- 
-| Eksperimen | Learning Rate | Batch Size | Regularisasi | Val Loss | Val Metric |
-| ---------- | ------------- | ---------- | ------------ | -------- | ---------- |
-| Exp-1      | [ ]           | [ ]        | [ ]          | [ ]      | [ ]        |
-| Exp-2      | [ ]           | [ ]        | [ ]          | [ ]      | [ ]        |
- 
+
+*Catatan: Eksperimen perbandingan ≥2 konfigurasi optimasi dan pelatihan lanjutan (epoch lebih panjang / scheduler / early stopping) akan dilengkapi pada tahap optimasi DL berikutnya.*
+
 #### 6.3.5 Implementasi (Ringkas) **[M + O]**
- 
-**Framework:** TensorFlow/Keras / PyTorch
- 
+
+**Framework:** PyTorch (`2.14.1+cu130`, `device='cuda'`)
+
 ```python
-# Contoh kode TensorFlow/Keras
-import tensorflow as tf
-from tensorflow import keras
- 
-model_dl = keras.Sequential([
-    keras.layers.Dense(128, activation='relu', input_shape=(input_dim,)),
-    keras.layers.Dropout(0.3),
-    keras.layers.Dense(64, activation='relu'),
-    keras.layers.Dropout(0.3),
-    keras.layers.Dense(num_classes, activation='softmax')
-])
- 
-model_dl.compile(
-    optimizer='adam',
-    loss='categorical_crossentropy',
-    metrics=['accuracy']
-)
- 
-history = model_dl.fit(
-    X_train, y_train,
-    validation_split=0.2,
-    epochs=50,
-    batch_size=32,
-    callbacks=[early_stopping]
-)
+class SentimentBiLSTM(nn.Module):
+    def __init__(self, vocab_size, embed_dim=128, hidden_dim=64, num_layers=2,
+                 num_classes=3, dropout=0.3, pad_idx=0):
+        super().__init__()
+        self.pad_idx = pad_idx
+        self.embedding = nn.Embedding(vocab_size, embed_dim, padding_idx=pad_idx)
+        self.embed_drop = nn.Dropout(dropout)
+        self.bilstm = nn.LSTM(
+            embed_dim, hidden_dim, num_layers=num_layers,
+            batch_first=True, bidirectional=True, dropout=dropout
+        )
+        self.fc1 = nn.Linear(hidden_dim * 4, 64)
+        self.relu = nn.ReLU()
+        self.head_drop = nn.Dropout(0.4)
+        self.fc_out = nn.Linear(64, num_classes)
 ```
- 
+
+Pelatihan sanity check 5 epoch dijalankan dengan `Adam(lr=1e-3, weight_decay=1e-4)`, `CrossEntropyLoss(weight=class_weights)`, `clip_grad_norm_(max_norm=1.0)`, dan evaluasi pada `val_loader`. Model awal tersimpan di `models/dl_bilstm_initial.pt`.
+
 #### 6.3.6 Training Process & Diagnosis Optimasi **[O]**
- 
-**Training Time:**  
-[Sebutkan waktu training total, misal: 15 menit]
- 
-**Computational Resource:**  
-[CPU / GPU, platform: Local / Google Colab / Kaggle]
- 
-**Training History Visualization:**
- 
-[Insert plot loss dan accuracy/metric per epoch]
- 
-**Contoh visualisasi yang WAJIB:**
- 
-1. **Training & Validation Loss** per epoch
-2. **Training & Validation Accuracy/Metric** per epoch
+
+**Training Time:** `24.85s` untuk 5 epoch sanity check (`val_inf_time = 0.2874s`)  
+**Computational Resource:** GPU (`cuda`, PyTorch `2.14.1+cu130`), Local
+
+**Training History Visualization (`reports/figures/dl_bilstm_initial_sanity_check.png`):**
+
+| Epoch | Train Loss | Val Loss | Train Acc | Val Acc | Val Macro F1 |
+|-------|------------|----------|-----------|---------|--------------|
+| 1 | 0.9939 | 0.9408 | 0.5196 | 0.6230 | 0.5465 |
+| 2 | 0.9016 | 0.9020 | 0.6172 | 0.6310 | 0.5616 |
+| 3 | 0.8503 | 0.8800 | 0.6422 | 0.6071 | 0.5686 |
+| 4 | 0.8193 | 0.8629 | 0.6589 | 0.6495 | 0.5868 |
+| 5 | 0.7862 | 0.8799 | 0.6758 | 0.6548 | 0.5829 |
+
+*Evaluasi akhir sanity check pada `val.csv` (setelah epoch 5):* **Val Accuracy 0.6548**, **Val Macro Precision 0.5858**, **Val Macro Recall 0.5825**, **Val Macro F1 0.5829**, **Val Weighted F1 0.6575** (`negatif` F1 `0.7346`, `netral` F1 `0.2904`, `positif` F1 `0.7237`; `train_accuracy` pasca-epoch 5 `0.7429`).
+
 **Analisis Training:**
- 
-- Apakah model mengalami overfitting? [Ya/Tidak, jelaskan]
-- Apakah model sudah converge? [Ya/Tidak, jelaskan]
-- Apakah perlu lebih banyak epoch? [Ya/Tidak, jelaskan]
-- Apakah learning rate sesuai (loss stabil/osilasi/lambat)? [Jelaskan]
+
+- **Apakah model mengalami overfitting?** Belum parah pada 5 epoch awal (`train_acc` `0.6758` vs `val_acc` `0.6548` di epoch 5), meski `val_loss` mulai sedikit naik dari `0.8629` (epoch 4) ke `0.8799` (epoch 5) sehingga perlu `EarlyStopping` / *model checkpoint* pada training penuh.
+- **Apakah model sudah converge?** Belum sepenuhnya konvergen karena `train_loss` masih turun stabil dari `0.9939` ke `0.7862` dalam 5 epoch.
+- **Apakah perlu lebih banyak epoch?** Ya, untuk training penuh (Minggu 5) perlu epoch lebih banyak dengan *learning rate scheduler* dan *early stopping* agar memilih bobot terbaik berdasarkan `val_macro_f1` / `val_loss`.
+- **Apakah learning rate sesuai?** Ya, `lr=1e-3` dengan `Adam` dan `clip_grad_norm_(1.0)` menghasilkan penurunan *loss* yang mulus tanpa osilasi ekstrem, dan `Val Macro F1` mencapai `0.5829` (lebih tinggi dari baseline awal `0.5703` dan setara dengan SVM tuned `0.5815`).
+
 #### 6.3.7 Model Summary
- 
-```
-[Paste model.summary() output atau rangkuman arsitektur]
+
+*(Tersimpan lengkap di `models/bilstm_model_summary.txt`)*
+
+```text
+Model: "SentimentBiLSTM"
+============================================================================
+Layer (type)                     Output Shape                       Param #
+============================================================================
+embedding (Embedding)            (None, 64, 128)                    967,296
+embed_drop (Dropout)             (None, 64, 128)                          0
+bilstm (LSTM)                    (None, 64, 128)                    198,656
+masked_mean_max_pool             (None, 256)                              0
+fc1 (Linear)                     (None, 64)                          16,448
+relu (ReLU)                      (None, 64)                               0
+head_drop (Dropout)              (None, 64)                               0
+fc_out (Linear)                  (None, 3)                              195
+============================================================================
+Total params: 1,182,595
+Trainable params: 1,182,595
+Non-trainable params: 0
+============================================================================
 ```
  
 ---
@@ -997,4 +1065,3 @@ Referensi resmi: [Transforming our world: the 2030 Agenda for Sustainable Develo
 - [ ] Dapat dirumuskan sebagai masalah ML dengan target yang jelas
 - [ ] Dataset tersedia, legal/etis digunakan, dan cukup besar
 - [ ] Layak untuk tiga model termasuk deep learning dalam 6 minggu
- 
