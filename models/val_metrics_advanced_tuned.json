@@ -1,0 +1,25 @@
+{
+  "model": "XGBoost (Tuned)",
+  "best_params": {
+    "subsample": 0.7,
+    "reg_lambda": 5.0,
+    "reg_alpha": 1.0,
+    "min_child_weight": 5,
+    "max_depth": 6,
+    "learning_rate": 0.05,
+    "gamma": 0.0,
+    "colsample_bytree": 0.2,
+    "n_estimators_best": 697
+  },
+  "cv_macro_f1": 0.5587254295157956,
+  "train_accuracy": 0.7455072829308279,
+  "train_macro_f1": 0.7184335210880795,
+  "val_accuracy": 0.6247792819305473,
+  "val_macro_precision": 0.5728602903391412,
+  "val_macro_recall": 0.5711004063103701,
+  "val_macro_f1": 0.5691026307709447,
+  "val_weighted_f1": 0.635886004915285,
+  "search_time_sec": 318.8928940296173,
+  "train_time_sec": 7.727503299713135,
+  "val_inf_time_sec": 0.10261034965515137
+}
