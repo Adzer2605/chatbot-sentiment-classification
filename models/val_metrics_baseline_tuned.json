@@ -1,0 +1,19 @@
+{
+  "model": "Linear SVM (Tuned)",
+  "best_params": {
+    "clf__C": 0.2,
+    "clf__loss": "squared_hinge",
+    "tfidf__max_features": 15000,
+    "tfidf__min_df": 3
+  },
+  "cv_macro_f1": 0.5824395572165797,
+  "train_accuracy": 0.850494987073586,
+  "train_macro_f1": 0.8224943887325571,
+  "val_accuracy": 0.6762801648028252,
+  "val_macro_precision": 0.5849222612075992,
+  "val_macro_recall": 0.5828803967699284,
+  "val_macro_f1": 0.5814611444170871,
+  "val_weighted_f1": 0.6657879877029166,
+  "search_time_sec": 40.55103373527527,
+  "val_inf_time_sec": 0.0639946460723877
+}
