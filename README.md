@@ -11,7 +11,7 @@ Rindy Cantika Agustina Putri
 - **Program Studi:** Teknologi Rekayasa Perangkat Lunak
 - **Mata Kuliah:** Data Science
 - **Dosen Pengampu:** Gus Nanang Syaifuddin, S.Kom., M.Kom.  
-- **Tahun Akademik:** 2026/5 
+- **Tahun Akademik:** 2026/2027
 - **Link GitHub Repository:** https://github.com/Adzer2605/chatbot-sentiment-classification.git
 - **Link Video Pembahasan:** [URL Video (YouTube/Drive)]  
 - **SDG yang Dipilih:** SDG 9 – Industri, Inovasi, dan Infrastruktur  
@@ -599,30 +599,39 @@ Dataset terdiri dari teks ulasan pendek berurutan (`MAX_LEN=64` token) dengan ba
 
 #### 6.3.4 Optimization: Konfigurasi Training **[O]**
 
-**Training Configuration (Initial Sanity Check — Minggu 4):**
+**Training Configuration Final (`notebooks/05_deep_learning_optimization.ipynb`):**
 
 ```text
-- Optimizer: Adam (weight_decay=1e-4)
-- Learning rate: 1e-3
+- Optimizer: AdamW (weight_decay=1e-4)
+- Learning rate awal: 1e-3 (dengan ReduceLROnPlateau: factor=0.5, patience=2)
 - Loss function: CrossEntropyLoss (dengan class_weight [0.7736, 2.0379, 0.8219])
 - Metrics: Accuracy, Macro F1-Score, Weighted F1-Score
 - Batch size: 64
-- Epochs: 5 (sanity check awal end-to-end)
+- Epochs: 15 (minimal 10 epoch; best checkpoint di epoch 15)
 - Validation set: val.csv terpisah (3.398 sampel; test.csv tidak dipakai)
-- Gradient clipping: clip_grad_norm_(max_norm=1.0)
-- Regularisasi: Dropout (0.3 embedding/LSTM, 0.4 head) + weight_decay=1e-4
+- Callbacks: ModelCheckpoint (berdasarkan Val Macro F1 terbaik), ReduceLROnPlateau, EarlyStopping (min_epochs=10, patience=4)
+- Regularisasi: Dropout (0.3 embedding/LSTM, 0.4 head) + weight_decay=1e-4 + clip_grad_norm_(max_norm=1.0)
 ```
 
-*Catatan: Eksperimen perbandingan ≥2 konfigurasi optimasi dan pelatihan lanjutan (epoch lebih panjang / scheduler / early stopping) akan dilengkapi pada tahap optimasi DL berikutnya.*
+**Eksperimen Optimasi (3 konfigurasi dibandingkan pada `val.csv`, masing-masing 12 epoch):**
+
+| Eksperimen | Learning Rate | Batch Size | Regularisasi | Best Epoch | Val Loss | Val Acc | Val Macro F1 | Val Weighted F1 | Train Time |
+| ---------- | ------------- | ---------- | ------------ | ---------- | -------- | ------- | ------------ | --------------- | ---------- |
+| **Exp-1 (Terpilih)** | **1e-3** | **64** | **Drop 0.3/0.4, WD 1e-4** | 11 | 1.0244 | 0.6445 | **0.5912** | 0.6587 | 27.72s |
+| Exp-2 | 5e-4 | 32 | Drop 0.4/0.5, WD 5e-4 | 10 | 0.9225 | **0.6551** | 0.5901 | **0.6630** | 22.73s |
+| Exp-3 | 8e-4 | 128 | Drop 0.35/0.45, WD 3e-4, LS 0.05 | 7 | **0.9138** | 0.6421 | 0.5890 | 0.6572 | **7.93s** |
+
+**Alasan Pemilihan Konfigurasi Final (`Exp-1`):**  
+Sesuai fokus masalah pada dataset *imbalanced* (Bab 3.2 & Bab 7.1), metrik utama pemodelan adalah **Val Macro F1**. `Exp-1` (`lr=1e-3`, `batch_size=64`, `dropout=0.3/0.4`, `weight_decay=1e-4`) mencapai **Val Macro F1 tertinggi (`0.5912`)** dibanding `Exp-2` (`0.5901`) dan `Exp-3` (`0.5890`), sehingga dipilih untuk pelatihan model final selama 15 epoch. (`Exp-2` tetap dicatat sebagai kandidat alternatif yang unggul pada `Val Accuracy` `0.6551` dan `Val Loss` lebih rendah `0.9225`).
 
 #### 6.3.5 Implementasi (Ringkas) **[M + O]**
 
-**Framework:** PyTorch (`2.14.1+cu130`, `device='cuda'`)
+**Framework:** PyTorch (`2.14.1+cu130`, `device='cuda'`) — notebook [`notebooks/05_deep_learning_optimization.ipynb`](notebooks/05_deep_learning_optimization.ipynb)
 
 ```python
 class SentimentBiLSTM(nn.Module):
     def __init__(self, vocab_size, embed_dim=128, hidden_dim=64, num_layers=2,
-                 num_classes=3, dropout=0.3, pad_idx=0):
+                 num_classes=3, dropout=0.3, head_dropout=0.4, pad_idx=0):
         super().__init__()
         self.pad_idx = pad_idx
         self.embedding = nn.Embedding(vocab_size, embed_dim, padding_idx=pad_idx)
@@ -633,39 +642,42 @@ class SentimentBiLSTM(nn.Module):
         )
         self.fc1 = nn.Linear(hidden_dim * 4, 64)
         self.relu = nn.ReLU()
-        self.head_drop = nn.Dropout(0.4)
+        self.head_drop = nn.Dropout(head_dropout)
         self.fc_out = nn.Linear(64, num_classes)
 ```
 
-Pelatihan sanity check 5 epoch dijalankan dengan `Adam(lr=1e-3, weight_decay=1e-4)`, `CrossEntropyLoss(weight=class_weights)`, `clip_grad_norm_(max_norm=1.0)`, dan evaluasi pada `val_loader`. Model awal tersimpan di `models/dl_bilstm_initial.pt`.
+Pelatihan final dijalankan 15 epoch dengan `AdamW(lr=1e-3, weight_decay=1e-4)`, `ReduceLROnPlateau(mode='min', factor=0.5, patience=2)`, `CrossEntropyLoss(weight=class_weights)`, `clip_grad_norm_(max_norm=1.0)`, dan `ModelCheckpoint` berdasarkan `Val Macro F1`. Model final tersimpan di `models/dl_bilstm_final.pt` dan metriknya di `models/val_metrics_dl_final.json`.
 
 #### 6.3.6 Training Process & Diagnosis Optimasi **[O]**
 
-**Training Time:** `24.85s` untuk 5 epoch sanity check (`val_inf_time = 0.2874s`)  
-**Computational Resource:** GPU (`cuda`, PyTorch `2.14.1+cu130`), Local
+**Training Time:** `15.17s` untuk 15 epoch model final (`val_inf_time = 0.0620s`)  
+**Computational Resource:** GPU `NVIDIA GeForce RTX 5060` (`cuda`, PyTorch `2.14.1+cu130`), Local (Windows)
 
-**Training History Visualization (`reports/figures/dl_bilstm_initial_sanity_check.png`):**
+**Training History Visualization:**  
+Plot **Training & Validation Loss** serta **Accuracy & Macro F1 per Epoch** tersimpan di [`reports/figures/dl_bilstm_final_training_curves.png`](reports/figures/dl_bilstm_final_training_curves.png) dan *confusion matrix* validasi di [`reports/figures/dl_bilstm_final_confusion.png`](reports/figures/dl_bilstm_final_confusion.png).
 
-| Epoch | Train Loss | Val Loss | Train Acc | Val Acc | Val Macro F1 |
-|-------|------------|----------|-----------|---------|--------------|
-| 1 | 0.9939 | 0.9408 | 0.5196 | 0.6230 | 0.5465 |
-| 2 | 0.9016 | 0.9020 | 0.6172 | 0.6310 | 0.5616 |
-| 3 | 0.8503 | 0.8800 | 0.6422 | 0.6071 | 0.5686 |
-| 4 | 0.8193 | 0.8629 | 0.6589 | 0.6495 | 0.5868 |
-| 5 | 0.7862 | 0.8799 | 0.6758 | 0.6548 | 0.5829 |
+| Epoch | LR | Train Loss | Val Loss | Train Acc | Val Acc | Val Macro F1 |
+|-------|---------|------------|----------|-----------|---------|--------------|
+| 1 | 1.0e-3 | 0.9931 | 0.9351 | 0.5180 | 0.6268 | 0.5504 |
+| 4 | 1.0e-3 | 0.8139 | **0.8629** | 0.6606 | 0.6363 | 0.5778 |
+| 7 | 1.0e-3 | 0.7138 | 0.9566 | 0.7056 | **0.6642** | 0.5872 |
+| 8 | 5.0e-4 | 0.6636 | 0.9553 | 0.7337 | 0.6142 | 0.5766 |
+| 10 | 5.0e-4 | 0.6150 | 1.0072 | 0.7536 | 0.6416 | 0.5908 |
+| 11 | 2.5e-4 | 0.5839 | 1.0244 | 0.7639 | 0.6445 | **0.5912** |
+| 15 | 1.25e-4 | **0.5471** | 1.1008 | **0.7835** | 0.6486 | **0.5912** |
 
-*Evaluasi akhir sanity check pada `val.csv` (setelah epoch 5):* **Val Accuracy 0.6548**, **Val Macro Precision 0.5858**, **Val Macro Recall 0.5825**, **Val Macro F1 0.5829**, **Val Weighted F1 0.6575** (`negatif` F1 `0.7346`, `netral` F1 `0.2904`, `positif` F1 `0.7237`; `train_accuracy` pasca-epoch 5 `0.7429`).
+*Evaluasi model final (`best_epoch=15`) pada `val.csv` (3.398 sampel):* **Val Accuracy 0.6486**, **Val Macro Precision 0.5957**, **Val Macro Recall 0.5930**, **Val Macro F1 0.5912**, **Val Weighted F1 0.6608** (`negatif` F1 `0.7207`, `netral` F1 `0.3168`, `positif` F1 `0.7359`; `train_accuracy` pasca-epoch 15 `0.8495`).
 
-**Analisis Training:**
+**Diagnosis Training:**
 
-- **Apakah model mengalami overfitting?** Belum parah pada 5 epoch awal (`train_acc` `0.6758` vs `val_acc` `0.6548` di epoch 5), meski `val_loss` mulai sedikit naik dari `0.8629` (epoch 4) ke `0.8799` (epoch 5) sehingga perlu `EarlyStopping` / *model checkpoint* pada training penuh.
-- **Apakah model sudah converge?** Belum sepenuhnya konvergen karena `train_loss` masih turun stabil dari `0.9939` ke `0.7862` dalam 5 epoch.
-- **Apakah perlu lebih banyak epoch?** Ya, untuk training penuh (Minggu 5) perlu epoch lebih banyak dengan *learning rate scheduler* dan *early stopping* agar memilih bobot terbaik berdasarkan `val_macro_f1` / `val_loss`.
-- **Apakah learning rate sesuai?** Ya, `lr=1e-3` dengan `Adam` dan `clip_grad_norm_(1.0)` menghasilkan penurunan *loss* yang mulus tanpa osilasi ekstrem, dan `Val Macro F1` mencapai `0.5829` (lebih tinggi dari baseline awal `0.5703` dan setara dengan SVM tuned `0.5815`).
+- **Apakah model mengalami overfitting?** Ya, terdapat *overfitting* ringan–sedang setelah epoch 4: `train_loss` terus turun hingga `0.5471` (`train_acc` epoch 15 `0.7835`), sedangkan `val_loss` mencapai minimum di epoch 4 (`0.8629`) lalu naik menjadi `1.1008` pada epoch 15. Meski demikian, `val_macro_f1` tetap meningkat hingga `0.5912` (naik dari `0.5829` pada sanity check) karena pembobotan kelas membantu recall kelas `netral` mencapai `0.3741`.
+- **Apakah model sudah converge?** Ya, sejak epoch 11–15 perubahan `train_loss` sudah melandai (`0.5839 → 0.5471`) dan `val_macro_f1` stabil di rentang `0.5837–0.5912`.
+- **Apakah perlu lebih banyak epoch?** Tidak perlu; memperpanjang epoch di atas 15 berisiko memperlebar kenaikan `val_loss` tanpa peningkatan `val_macro_f1` yang berarti.
+- **Apakah learning rate sesuai?** Ya, `lr=1e-3` yang diturunkan otomatis oleh `ReduceLROnPlateau` (`1.0e-3 → 5.0e-4 → 2.5e-4 → 1.25e-4`) mempercepat penurunan *loss* di awal lalu menstabilkan pembaruan bobot pada epoch akhir sehingga menghasilkan **Val Macro F1 tertinggi (`0.5912`)** di antara seluruh model sejauh ini.
 
 #### 6.3.7 Model Summary
 
-*(Tersimpan lengkap di `models/bilstm_model_summary.txt`)*
+*(Tersimpan lengkap di `models/bilstm_final_model_summary.txt`)*
 
 ```text
 Model: "SentimentBiLSTM"
@@ -690,288 +702,568 @@ Non-trainable params: 0
 ---
  
 ## 7. EVALUATION **[P]**
- 
+
 ### 7.1 Metrik Evaluasi
- 
-**Pilih metrik yang sesuai dengan jenis tugas:**
- 
-#### **Untuk Klasifikasi:**
- 
-- **Accuracy**: Proporsi prediksi yang benar
-- **Precision**: TP / (TP + FP)
-- **Recall**: TP / (TP + FN)
-- **F1-Score**: Harmonic mean dari precision dan recall
-- **ROC-AUC**: Area under ROC curve
-- **Confusion Matrix**: Visualisasi prediksi
-#### **Untuk Regresi:**
- 
-- **MSE (Mean Squared Error)**: Rata-rata kuadrat error
-- **RMSE (Root Mean Squared Error)**: Akar dari MSE
-- **MAE (Mean Absolute Error)**: Rata-rata absolute error
-- **R² Score**: Koefisien determinasi
-- **MAPE (Mean Absolute Percentage Error)**: Error dalam persentase
-#### **Untuk NLP (Text Classification):**
- 
-- **Accuracy**
-- **F1-Score** (terutama untuk imbalanced data)
-- **Precision & Recall**
-- **Perplexity** (untuk language models)
-#### **Untuk Computer Vision:**
- 
-- **Accuracy**
-- **IoU (Intersection over Union)** - untuk object detection/segmentation
-- **Dice Coefficient** - untuk segmentation
-- **mAP (mean Average Precision)** - untuk object detection
-#### **Untuk Clustering:**
- 
-- **Silhouette Score**
-- **Davies-Bouldin Index**
-- **Calinski-Harabasz Index**
-#### **Untuk Recommender System:**
- 
-- **RMSE**
-- **Precision@K**
-- **Recall@K**
-- **NDCG (Normalized Discounted Cumulative Gain)**
-**Justifikasi pemilihan metrik:** [Mengapa metrik ini selaras dengan Objective di Bab 3.2? Mengapa accuracy saja cukup/tidak cukup?]
- 
+
+**Metrik utama: Macro F1-Score.** Metrik ini dipilih karena kelas **netral**
+hanya 16,33% dari test set (555 dari 3.399 ulasan), sedangkan negatif 43,10% dan
+positif 40,57%. Accuracy saja akan didominasi kelas mayoritas dan menyembunyikan
+kelemahan pada kelas netral. Macro F1 memberi bobot yang sama untuk ketiga kelas,
+sehingga selaras dengan objective di Bab 3.2.
+
+| Metrik | Fungsi dalam evaluasi |
+| --- | --- |
+| **Macro F1** | Metrik utama untuk keseimbangan antar kelas, terutama kelas minoritas netral |
+| **Weighted F1** | Gambaran performa keseluruhan pada distribusi data nyata |
+| **Accuracy** | Ukuran intuitif, tetapi tidak cukup untuk data tidak seimbang |
+| **Precision & Recall per kelas** | Menunjukkan apakah kesalahan lebih banyak berupa false positive atau false negative |
+| **Confusion Matrix** | Melihat pola kesalahan antar kelas, misalnya netral yang diprediksi negatif |
+
+**Justifikasi:** Accuracy saja tidak cukup karena model dapat terlihat baik dengan
+mengorbankan kelas netral. Macro F1 memaksa model dinilai adil pada ketiga kelas.
+Weighted F1 dan accuracy tetap dilaporkan agar pembaca melihat performa pada
+distribusi nyata. Precision, recall, dan confusion matrix dipakai untuk error
+analysis di Bab 7.4.
+
 ### 7.2 Hasil Evaluasi Model (pada Test Set)
- 
-> Semua prediksi dievaluasi pada **test set** yang tidak pernah dipakai saat training maupun tuning.
- 
-#### 7.2.1 Model 1 (Baseline)
- 
-**Metrik:**
- 
+
+> Semua prediksi dievaluasi pada **test set** 3.399 ulasan yang tidak pernah
+> dipakai saat training maupun tuning. Evaluasi dijalankan di
+> `notebooks/06_evaluation_comparison.ipynb` dan hanya sekali pada tahap akhir.
+
+#### 7.2.1 Model 1 (Baseline) — Linear SVM Tuned
+
+```text
+- Accuracy: 0.6799
+- Macro Precision: 0.5964
+- Macro Recall: 0.5924
+- Macro F1: 0.5925
+- Weighted Precision: 0.6662
+- Weighted Recall: 0.6799
+- Weighted F1: 0.6717
+- Train final: 0.52 s | Optimasi GridSearchCV: 40.55 s | Inference: 0.046 s
 ```
-[Tuliskan hasil metrik, contoh:]
-- Accuracy: 0.75
-- Precision: 0.73
-- Recall: 0.76
-- F1-Score: 0.74
+
+| Kelas | Precision | Recall | F1-Score | Support |
+| --- | ---: | ---: | ---: | ---: |
+| negatif | 0.7106 | 0.7761 | 0.7419 | 1.465 |
+| netral | 0.3203 | 0.2505 | 0.2811 | 555 |
+| positif | 0.7582 | 0.7505 | 0.7544 | 1.379 |
+
+**Confusion Matrix:**
+
+![Confusion matrix Linear SVM](reports/figures/test_confusion_baseline.png)
+
+Linear SVM kuat pada kelas negatif (F1 0.7419) dan positif (F1 0.7544), tetapi
+lemah pada netral (F1 0.2811). Recall netral hanya 0.2505, artinya sekitar tiga
+dari empat ulasan netral tidak terdeteksi. Model ini tetap menjadi pembanding
+linear yang kuat dan paling cepat.
+
+#### 7.2.2 Model 2 (Advanced/ML) — XGBoost Tuned
+
+```text
+- Accuracy: 0.6302
+- Macro Precision: 0.5842
+- Macro Recall: 0.5851
+- Macro F1: 0.5805
+- Weighted Precision: 0.6593
+- Weighted Recall: 0.6302
+- Weighted F1: 0.6420
+- Train final: 7.73 s | Optimasi total: 326.62 s | Inference: 0.087 s
 ```
- 
-**Confusion Matrix / Visualization:**  
-[Insert gambar jika ada]
- 
-#### 7.2.2 Model 2 (Advanced/ML)
- 
-**Metrik:**
- 
+
+| Kelas | Precision | Recall | F1-Score | Support |
+| --- | ---: | ---: | ---: | ---: |
+| negatif | 0.7207 | 0.6464 | 0.6815 | 1.465 |
+| netral | 0.2885 | 0.4054 | 0.3371 | 555 |
+| positif | 0.7433 | 0.7034 | 0.7228 | 1.379 |
+
+**Confusion Matrix:**
+
+![Confusion matrix XGBoost](reports/figures/test_confusion_advanced.png)
+
+**Feature Importance:**
+
+![Feature importance XGBoost](reports/figures/xgb_feature_importance.png)
+
+XGBoost menaikkan recall netral menjadi 0.4054 dan F1 netral menjadi 0.3371,
+lebih baik dari SVM pada kelas minoritas. Namun precision netral rendah (0.2885),
+sehingga model terlalu agresif memprediksi netral. Secara keseluruhan accuracy
+dan Macro F1 justru turun. Fitur paling berpengaruh masih didominasi frasa
+sentimen seperti "sangat membantu", "sangat buruk", "mantap", dan "jelek".
+
+#### 7.2.3 Model 3 (Deep Learning) — Bi-LSTM Final
+
+```text
+- Accuracy: 0.6587
+- Macro Precision: 0.6098
+- Macro Recall: 0.6102
+- Macro F1: 0.6062
+- Weighted Precision: 0.6874
+- Weighted Recall: 0.6587
+- Weighted F1: 0.6706
+- Train final: 15.16 s | Optimasi total: 75.55 s | Inference: 0.762 s
 ```
-- Accuracy: 0.85
-- Precision: 0.84
-- Recall: 0.86
-- F1-Score: 0.85
-```
- 
-**Confusion Matrix / Visualization:**  
-[Insert gambar jika ada]
- 
-**Feature Importance (jika applicable):**  
-[Insert plot feature importance untuk tree-based models]
- 
-#### 7.2.3 Model 3 (Deep Learning)
- 
-**Metrik:**
- 
-```
-- Accuracy: 0.89
-- Precision: 0.88
-- Recall: 0.90
-- F1-Score: 0.89
-```
- 
-**Confusion Matrix / Visualization:**  
-[Insert gambar jika ada]
- 
-**Training History:**  
-[Sudah diinsert di Section 6.3.6]
- 
-**Test Set Predictions:**  
-[Tampilkan minimal 5 contoh prediksi benar dan salah]
- 
+
+| Kelas | Precision | Recall | F1-Score | Support |
+| --- | ---: | ---: | ---: | ---: |
+| negatif | 0.7469 | 0.7031 | 0.7243 | 1.465 |
+| netral | 0.3042 | 0.4198 | 0.3528 | 555 |
+| positif | 0.7783 | 0.7078 | 0.7414 | 1.379 |
+
+**Confusion Matrix:**
+
+![Confusion matrix Bi-LSTM](reports/figures/test_confusion_dl.png)
+
+**Training History:** lihat Bab 6.3.6 dan
+`reports/figures/dl_bilstm_final_training_curves.png`.
+
+**Test Set Predictions (5 benar dan 5 salah):**
+
+| Ulasan (setelah cleaning) | Aktual | Prediksi |
+| --- | --- | --- |
+| bagus sangat berguna untuk belajar | positif | positif |
+| sangat membantu sekali semoga kedepannya bisa lebih jelas dan terperinci | positif | positif |
+| tiba tiba log out sendiri dan tidak bisa login lagi helpp | negatif | negatif |
+| aplikasi ini terlalu lama dalam memproses jawaban terlalu lama responnya | negatif | negatif |
+| ai nya sudah bagus tapi sering terjadi error the server is busy | netral | netral |
+| makin update makin tidak jelas | netral | negatif |
+| fitur hapusnya jadi begitu si | positif | netral |
+| tololnya bukan main | negatif | positif |
+| karena harus premium | negatif | netral |
+| mengapa berubahnya drastis banget si c ai ada apa kenapa sejauh ini | negatif | netral |
+
+Bi-LSTM mencapai Macro F1 tertinggi (0.6062) dan F1 netral tertinggi (0.3528).
+Model ini paling seimbang antar kelas, tetapi masih salah pada ulasan pendek,
+sarkasme, dan keluhan implisit. Prediksi lengkap tersedia di
+`reports/test_predictions.csv`.
+
 ### 7.3 Perbandingan Ketiga Model
- 
-**Tabel Perbandingan:**
- 
-| Model                   | Accuracy | Precision | Recall | F1-Score | Training Time | Inference Time |
-| ----------------------- | -------- | --------- | ------ | -------- | ------------- | -------------- |
-| Baseline (Model 1)      | 0.75     | 0.73      | 0.76   | 0.74     | 2s            | 0.01s          |
-| Advanced (Model 2)      | 0.85     | 0.84      | 0.86   | 0.85     | 30s           | 0.05s          |
-| Deep Learning (Model 3) | 0.89     | 0.88      | 0.90   | 0.89     | 15min         | 0.1s           |
- 
-**Visualisasi Perbandingan:**  
-[Insert bar chart atau plot perbandingan metrik]
- 
+
+| Model | Accuracy | Macro Precision | Macro Recall | Macro F1 | Weighted F1 | Train Final (s) | Inference (s) | Optimasi Total (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline — Linear SVM Tuned | **0.6799** | 0.5964 | 0.5924 | 0.5925 | **0.6717** | **0.52** | **0.046** | 40.55 |
+| Advanced — XGBoost Tuned | 0.6302 | 0.5842 | 0.5851 | 0.5805 | 0.6420 | 7.73 | 0.087 | 326.62 |
+| Deep Learning — Bi-LSTM Final | 0.6587 | **0.6098** | **0.6102** | **0.6062** | 0.6706 | 15.16 | 0.762 | 75.55 |
+
+**Visualisasi Perbandingan:**
+
+![Perbandingan model pada test set](reports/figures/test_model_comparison.png)
+
+*Waktu training dan inferensi bergantung pada perangkat dan dapat berbeda
+antar-run. Angka di atas berasal dari run notebook evaluasi final.*
+
 ### 7.4 Analisis Hasil
- 
-**Interpretasi:**
- 
-1. **Model Terbaik:**  
-   [Sebutkan model mana yang terbaik dan mengapa]
-2. **Perbandingan dengan Baseline:**  
-   [Jelaskan peningkatan performa dari baseline ke model lainnya]
-3. **Trade-off:**  
-   [Jelaskan trade-off antara performa vs kompleksitas vs waktu training]
-4. **Error Analysis:**  
-   [Jelaskan jenis kesalahan yang sering terjadi, kasus yang sulit diprediksi]
-5. **Overfitting/Underfitting & Generalization Gap:**  
-   [Bandingkan performa train vs validation vs test; analisis apakah model overfitting atau underfitting]
-6. **Kesesuaian Inductive Bias:**  
-   [Apakah asumsi tiap model (Bab 6.x.2) terbukti sesuai dengan data? Jelaskan dengan bukti hasil]
+
+#### 1. Model Terbaik
+
+Dengan **Macro F1 sebagai metrik utama**, **Bi-LSTM Final adalah model terbaik**
+(Macro F1 0.6062). Keunggulannya berasal dari kelas netral: F1 netral 0.3528,
+lebih tinggi 7,17 poin dari SVM (0.2811) dan 1,57 poin dari XGBoost (0.3371).
+
+Jika prioritasnya accuracy atau kecepatan, **Linear SVM Tuned** lebih baik:
+accuracy 0.6799 dan inferensi sekitar 16 kali lebih cepat dari Bi-LSTM
+(0.046 s vs 0.762 s untuk 3.399 ulasan). Weighted F1 kedua model hampir sama
+(0.6717 vs 0.6706). Jadi keputusan model terbaik bergantung pada tujuan:
+keseimbangan antar kelas (Bi-LSTM) atau latensi dan kesederhanaan (SVM).
+
+#### 2. Perbandingan dengan Baseline
+
+- **Bi-LSTM vs SVM:** accuracy turun 2,12 poin, tetapi Macro F1 naik 1,37 poin
+  dan F1 netral naik 7,17 poin. Bi-LSTM lebih seimbang, meskipun sedikit
+  kehilangan performa pada kelas negatif (F1 0.7243 vs 0.7419) dan positif
+  (F1 0.7414 vs 0.7544).
+- **XGBoost vs SVM:** accuracy turun 4,97 poin dan Macro F1 turun 1,20 poin,
+  tetapi recall netral naik dari 0.2505 menjadi 0.4054. XGBoost menukar performa
+  keseluruhan dengan sensitivitas kelas minoritas.
+- **Bi-LSTM vs XGBoost:** accuracy +2,85 poin, Macro F1 +2,57 poin, dan F1 netral
+  +1,57 poin. XGBoost tidak cukup kuat pada matriks TF-IDF 20.000 dimensi.
+
+#### 3. Trade-off
+
+- **Linear SVM:** paling cepat dilatih (0.52 s fit final, 40.55 s termasuk
+  GridSearchCV) dan paling cepat untuk inferensi (0.046 s). Kelemahannya adalah
+  asumsi linear dan performa netral yang rendah.
+- **XGBoost:** paling mahal untuk optimasi (326.62 s), tetapi tidak memberi
+  peningkatan accuracy. Kelebihannya hanya pada recall netral.
+- **Bi-LSTM:** waktu optimasi 75.55 s dan inferensi 0.762 s, jauh lebih berat
+  dari SVM. Imbalannya adalah Macro F1 dan F1 netral tertinggi. Untuk aplikasi
+  produksi bervolume besar, SVM lebih praktis; untuk analisis yang menekankan
+  keseimbangan kelas, Bi-LSTM lebih tepat.
+
+#### 4. Error Analysis
+
+Kelas **netral** adalah sumber kesalahan utama. F1 netral hanya 0.2811 (SVM),
+0.3371 (XGBoost), dan 0.3528 (Bi-LSTM), jauh di bawah kelas negatif dan positif
+yang berada di kisaran 0.68–0.75.
+
+Pola confusion matrix:
+
+- Netral banyak diprediksi sebagai **negatif**. Ulasan netral sering berisi
+  campuran pujian dan keluhan, sehingga kata keluhan mendominasi sinyal model.
+- Negatif kadang diprediksi **netral** atau **positif**, terutama pada keluhan
+  implisit seperti "karena harus premium" atau sarkasme.
+- Positif jarang diprediksi negatif, tetapi cukup sering jatuh ke netral saat
+  ulasan sangat pendek atau ambigu.
+
+Penyebab yang teridentifikasi:
+
+1. **Label noise:** label diturunkan dari rating bintang, bukan anotasi manual.
+   Ulasan "tololnya bukan main" dapat berlabel negatif tetapi terprediksi positif
+   karena pola kata yang mirip pujian.
+2. **Ulasan campuran:** satu ulasan bisa memuat pujian dan keluhan sekaligus,
+   sementara tugas memaksa satu label.
+3. **Teks sangat pendek:** 28,4% ulasan mentah hanya 1–2 kata, sehingga konteks
+   minim.
+4. **Sarkasme, negasi, dan code-mixing** belum tertangani sempurna.
+5. **Kelas netral ambigu** dan jumlahnya hanya 16,33% pada test set.
+
+Contoh kesalahan Bi-LSTM:
+
+| Ulasan (setelah cleaning) | Aktual | Prediksi |
+| --- | --- | --- |
+| makin update makin tidak jelas | netral | negatif |
+| fitur hapusnya jadi begitu si | positif | netral |
+| tololnya bukan main | negatif | positif |
+| karena harus premium | negatif | netral |
+| mengapa berubahnya drastis banget si c ai ada apa kenapa sejauh ini | negatif | netral |
+
+#### 5. Overfitting/Underfitting dan Generalization Gap
+
+| Model | Train Acc | Val Acc | Test Acc | Gap Train–Test |
+| --- | ---: | ---: | ---: | ---: |
+| Linear SVM | 0.8505 | 0.6763 | 0.6799 | 17,06 poin |
+| XGBoost | 0.7455 | 0.6248 | 0.6302 | 11,53 poin |
+| Bi-LSTM | 0.8495 | 0.6486 | 0.6587 | 19,08 poin |
+
+**Diagram cek overfitting:**
+
+![Cek overfitting train vs validation vs test](reports/figures/overfitting_check.png)
+
+**Kurva epoch Bi-LSTM:** val loss mencapai minimum pada epoch 4 (0,8629), lalu
+naik ke 1,1008 pada epoch 15, sementara train loss terus turun dari 0,9931 ke
+0,5471. Checkpoint dipilih berdasarkan Val Macro F1, bukan val loss, sehingga
+model final memakai epoch 15 (Val Macro F1 0,5912). Artinya, bobot yang disimpan
+sudah melewati titik overfitting ringan–sedang. Early stopping murni berbasis val
+loss (tanpa `min_epochs`) akan berhenti di sekitar epoch 4–7; skenario itu perlu
+dilatih dan diuji ulang sebelum diklaim lebih baik, karena Val Macro F1 pada epoch
+tersebut masih 0,5778–0,5872.
+
+Skor validasi dan test sangat dekat (selisih 0,28–1,01 poin), sehingga tidak ada
+indikasi distribusi test yang berbeda atau kebocoran data. Gap train–test yang
+besar menunjukkan **overfitting**, terutama pada SVM dan Bi-LSTM. XGBoost memiliki
+gap lebih kecil, tetapi performa absolutnya juga paling rendah (underfitting
+relatif terhadap kapasitas data). Diagram yang sama tersedia interaktif pada
+bagian **Cek overfitting** di demo Streamlit.
+
+#### 6. Kesesuaian Inductive Bias
+
+- **Linear SVM** mengasumsikan sentimen dapat dipisahkan linear dari unigram dan
+  bigram. Asumsi ini cukup kuat untuk negatif dan positif, tetapi gagal pada
+  kalimat berkontras dan sarkasme. F1 netral 0.2811 adalah buktinya.
+- **XGBoost** mengasumsikan interaksi non-linear antar fitur dapat ditangkap oleh
+  pohon. Recall netral naik (0.4054), tetapi precision netral rendah (0.2885),
+  sehingga model terlalu agresif memprediksi netral.
+- **Bi-LSTM** mengasumsikan urutan dan konteks dua arah penting. Model ini
+  menghasilkan Macro F1 dan F1 netral tertinggi, mendukung asumsi bahwa konteks
+  sekuensial membantu. Namun label noise dan ulasan pendek tetap membatasi
+  performa.
+
 ### 7.5 Umpan Balik Lifecycle (Iterasi L → M → O)
- 
-Jelaskan minimal **satu** iterasi perbaikan berdasarkan hasil evaluasi:
- 
-| Temuan dari Evaluasi [P]               | Tahap yang Diperbaiki | Tindakan                                 | Dampak pada Metrik |
-| -------------------------------------- | --------------------- | ---------------------------------------- | ------------------ |
-| [misal: recall kelas minoritas rendah] | [L] data              | [misal: class weight / SMOTE]            | [ ... ]            |
-| [misal: gap train-val besar]           | [O] optimasi          | [misal: tambah dropout, early stopping]  | [ ... ]            |
-| [misal: model terlalu sederhana]       | [M] desain            | [misal: tambah layer / ganti arsitektur] | [ ... ]            |
- 
----
- 
+
+| Temuan dari Evaluasi [P] | Tahap yang Diperbaiki | Tindakan | Dampak pada Metrik |
+| --- | --- | --- | --- |
+| Kelas netral minoritas dan sulit diprediksi | [L] data | Deduplikasi teks, hapus label konflik, `class_weight` hanya pada train | Data 29.198 → 22.656 baris; netral tetap dipelajari, tetapi F1 netral masih 0.28–0.35 |
+| Gap train–val baseline 29,60 poin | [O] optimasi | GridSearchCV: `C=0.2`, `max_features=15.000`, `min_df=3` | Val accuracy 0.6530 → 0.6763; gap turun menjadi 17,42 poin |
+| XGBoost tuning tidak mengalahkan SVM | [M] desain | XGBoost dipertahankan sebagai pembanding, bukan model final | Recall netral naik, tetapi Macro F1 dan accuracy lebih rendah |
+| Val loss Bi-LSTM naik setelah epoch 4 | [O] optimasi | `ReduceLROnPlateau`, early stopping, checkpoint Macro F1, dropout + weight decay | Val Macro F1 0.5829 → 0.5912; test Macro F1 0.6062 |
+| Netral masih sering diprediksi negatif | [L]/[M] iterasi berikutnya | Tambah fitur negasi/kontras atau coba IndoBERT/transformer | Belum diimplementasikan; dicatat sebagai future work |
+
+Iterasi yang sudah dilakukan (data cleaning, tuning SVM, optimasi Bi-LSTM)
+mengubah model dan dievaluasi ulang secara transparan pada validation set,
+kemudian diuji sekali pada test set.
+
 ## 8. CONCLUSION
- 
+
 ### 8.1 Kesimpulan Utama
- 
-**Model Terbaik:**  
-[Sebutkan model terbaik berdasarkan evaluasi]
- 
-**Alasan:**  
-[Jelaskan mengapa model tersebut lebih unggul]
- 
-**Pencapaian Goals:**  
-[Apakah goals di Section 3.3 tercapai? Jelaskan]
- 
+
+**Model Terbaik:** Bi-LSTM Final berdasarkan **Macro F1** (0.6062), metrik utama
+yang dipilih pada Bab 7.1.
+
+**Alasan:** Bi-LSTM memberi performa paling seimbang antar kelas. F1 netral
+mencapai 0.3528, lebih tinggi dari SVM (0.2811) dan XGBoost (0.3371). Model ini
+juga memiliki Macro Precision dan Macro Recall tertinggi. Namun, Linear SVM Tuned
+tetap unggul pada accuracy (0.6799 vs 0.6587), Weighted F1 (0.6717 vs 0.6706),
+dan kecepatan inferensi (sekitar 16 kali lebih cepat). Jadi Bi-LSTM adalah model
+terbaik untuk keseimbangan kelas, sedangkan SVM adalah pilihan paling praktis
+untuk produksi berlatensi rendah.
+
+**Pencapaian Goals:**
+
+| Goal di Bab 3.3 | Target | Hasil Terbaik | Status |
+| --- | ---: | ---: | --- |
+| Accuracy | > 0.80 | 0.6799 (Linear SVM) | Belum tercapai |
+| Macro F1 | ≥ 0.80 | 0.6062 (Bi-LSTM) | Belum tercapai |
+| Weighted F1 | ≥ 0.80 | 0.6717 (Linear SVM) | Belum tercapai |
+| Perbandingan tiga model | Ada | SVM, XGBoost, Bi-LSTM | Tercapai |
+| Error analysis + confusion matrix | Ada | Tabel dan gambar per model | Tercapai |
+| Reproducibility | Ada | Seed 42, requirements, notebook output | Tercapai |
+| Kontribusi SDG 9 | Terjelaskan | Pemetaan kelemahan AI dari ulasan | Tercapai, tidak langsung |
+
+Target 80% belum tercapai. Selisih terbesar berasal dari kelas netral dan label
+noise dari rating bintang. Hasil ini tetap memberi pemetaan kelemahan aplikasi AI
+yang dapat dipakai sebagai masukan pengembangan, sesuai kontribusi tidak langsung
+terhadap Target 9.5.
+
 ### 8.2 Key Insights
- 
+
 **Insight dari Data:**
- 
-- [Insight 1]
-- [Insight 2]
-- [Insight 3]
+
+- Kelas netral hanya 16,33% pada test set dan paling ambigu. Banyak ulasan netral
+  berisi campuran pujian dan keluhan, sehingga sulit dipisahkan dari negatif.
+- Panjang ulasan berbeda antar sentimen: ulasan negatif cenderung lebih panjang
+  karena pengguna menjelaskan masalah, sedangkan ulasan positif sering sangat
+  pendek ("bagus", "mantap").
+- Label yang diturunkan dari rating bintang menghasilkan noise. Teks "tololnya
+  bukan main" yang berlabel negatif dapat terprediksi positif karena pola kata
+  yang mirip pujian.
+
 **Insight dari Modeling:**
- 
-- [Insight 1]
-- [Insight 2]
+
+- Konteks sekuensial membantu: Bi-LSTM mengungguli SVM dan XGBoost pada Macro F1
+  dan F1 netral. Ini bukti bahwa urutan kata dan negasi penting.
+- Optimasi hyperparameter tidak cukup menembus target 80% jika label noise dan
+  ambiguitas kelas masih tinggi. Perbaikan berikutnya perlu menyentuh kualitas
+  label, bukan hanya model.
+- Skor validasi dan test sangat dekat, sehingga tidak ada kebocoran data. Gap
+  train–test yang besar menunjukkan overfitting, bukan distribusi test yang
+  berbeda.
+
 ### 8.3 Ringkasan per Tahap Lifecycle
- 
-| Tahap                      | Keputusan Kunci | Pelajaran |
-| -------------------------- | --------------- | --------- |
-| **L** – Learning Problem   | [ ... ]         | [ ... ]   |
-| **M** – Model Design       | [ ... ]         | [ ... ]   |
-| **O** – Optimization       | [ ... ]         | [ ... ]   |
-| **P** – Predict & Evaluate | [ ... ]         | [ ... ]   |
- 
+
+| Tahap | Keputusan Kunci | Pelajaran |
+| --- | --- | --- |
+| **L** — Learning Problem | Klasifikasi 3 kelas dari ulasan Google Play Store; deduplikasi dan stratified split 70/15/15 | Kualitas label dan deduplikasi menentukan batas atas performa |
+| **M** — Model Design | Linear SVM (baseline), XGBoost (advanced), Bi-LSTM (deep learning) | Setiap model punya inductive bias berbeda; konteks sekuensial membantu kelas netral |
+| **O** — Optimization | GridSearchCV untuk SVM, RandomizedSearchCV untuk XGBoost, AdamW + ReduceLROnPlateau + early stopping untuk Bi-LSTM | Regularisasi dan pemilihan checkpoint lebih penting daripada menambah epoch |
+| **P** — Predict & Evaluate | Evaluasi sekali pada test set, Macro F1 sebagai metrik utama, error analysis dan iterasi lifecycle | Accuracy saja menyesatkan; confusion matrix mengungkap bottleneck kelas netral |
+
 ### 8.4 Kontribusi Proyek
- 
-**Manfaat praktis:**  
-[Jelaskan bagaimana proyek ini dapat digunakan di dunia nyata]
- 
-**Kontribusi terhadap SDGs:**  
-[Jelaskan secara jujur dan terukur bagaimana hasil proyek mendukung target SDG yang dipilih (Bab 2.2), serta keterbatasan kontribusinya]
- 
-**Pembelajaran yang didapat:**  
-[Jelaskan apa yang Anda pelajari dari proyek ini]
- 
----
- 
+
+**Manfaat praktis:** Model dan dashboard Streamlit dapat dipakai untuk memetakan
+keluhan pengguna aplikasi AI chatbot secara otomatis. Pengembang dapat melihat
+proporsi sentimen, memprioritaskan perbaikan fitur, dan memantau dampak update
+aplikasi. Linear SVM dapat dipakai untuk inferensi cepat, sedangkan Bi-LSTM untuk
+analisis yang menekankan keseimbangan kelas.
+
+**Kontribusi terhadap SDGs:** Proyek ini mendukung **SDG 9 Target 9.5** secara
+tidak langsung. Hasil klasifikasi dan error analysis memberi bukti empiris tentang
+kelemahan aplikasi AI di mata pengguna Indonesia, khususnya pada pemahaman bahasa
+gaul, sarkasme, dan kestabilan aplikasi. Kontribusinya terbatas pada 8 aplikasi,
+periode data 2023–2026, dan label turunan rating; proyek ini tidak mengklaim
+hubungan kausal atau mewakili seluruh pengguna AI di Indonesia.
+
+**Pembelajaran yang didapat:** Praktik menyusun pipeline data tanpa leakage,
+membandingkan model dengan metrik yang adil, menangani kelas minoritas,
+mendiagnosis overfitting, dan mengemas model menjadi demo Streamlit. Pelajaran
+terbesar: peningkatan model saja tidak cukup jika label dan definisi kelas masih
+ambigu.
+
 ## 9. FUTURE WORK (Opsional)
- 
-Saran pengembangan untuk proyek selanjutnya:
-** Centang Sesuai dengan saran anda **
- 
+
+Saran pengembangan untuk proyek selanjutnya. Tanda centang menunjukkan saran yang
+dipilih, bukan semuanya sudah dikerjakan.
+
 **Data:**
- 
-- [ ] Mengumpulkan lebih banyak data
-- [ ] Menambah variasi data
-- [ ] Feature engineering lebih lanjut
+
+- [x] Mengumpulkan lebih banyak data, terutama ulasan netral
+- [x] Menambah variasi data dari platform lain (App Store, media sosial)
+- [x] Feature engineering lebih lanjut: indikator negasi, kontras, dan sarkasme
+- [x] Anotasi manual subset untuk mengukur dan mengurangi label noise
+
 **Model:**
- 
-- [ ] Mencoba arsitektur DL yang lebih kompleks
-- [ ] Hyperparameter tuning lebih ekstensif
-- [ ] Ensemble methods (combining models)
-- [ ] Transfer learning dengan model yang lebih besar
+
+- [x] Mencoba arsitektur DL yang lebih kompleks
+- [x] Hyperparameter tuning lebih ekstensif
+- [x] Ensemble methods (SVM + Bi-LSTM)
+- [x] Transfer learning dengan IndoBERT atau model bahasa Indonesia
+
 **Deployment:**
- 
+
+- [x] Membuat web application (Streamlit) — sudah tersedia di `app.py`
 - [ ] Membuat API (Flask/FastAPI)
-- [ ] Membuat web application (Streamlit/Gradio)
 - [ ] Containerization dengan Docker
-- [ ] Deploy ke cloud (Heroku, GCP, AWS)
+- [ ] Deploy ke cloud (Streamlit Community Cloud)
+
 **Optimization:**
- 
+
+- [x] Improving inference speed dengan Linear SVM sebagai fallback
 - [ ] Model compression (pruning, quantization)
-- [ ] Improving inference speed
 - [ ] Reducing model size
----
- 
+
 ## 10. REPRODUCIBILITY (WAJIB)
- 
+
 ### 10.1 GitHub Repository
- 
-**Link Repository:** [URL GitHub Anda]
- 
-**Repository harus berisi:**
- 
-- ✅ Notebook Jupyter/Colab dengan hasil running
-- ✅ Script Python (jika ada)
-- ✅ requirements.txt atau environment.yml
-- ✅ README.md yang informatif
-- ✅ Folder structure yang terorganisir
-- ✅ .gitignore (jangan upload dataset besar)
-**Saran struktur folder (mengikuti lifecycle):**
- 
-```
+
+**Link Repository:** https://github.com/Adzer2605/chatbot-sentiment-classification
+
+**Repository berisi:**
+
+- ✅ Notebook Jupyter dengan output: `01` sampai `06`
+- ✅ Script Python modular di `src/`
+- ✅ `requirements.txt` dan `runtime.txt`
+- ✅ `README.md` informatif
+- ✅ Struktur folder yang terorganisir
+- ✅ `.gitignore` untuk dataset besar dan artefak training
+- ✅ Demo Streamlit di `app.py`
+- ✅ Model final untuk demo: `models/dl_bilstm_final.pt`,
+  `models/baseline_linear_svm_tuned.joblib`, `models/advanced_xgboost_tuned.joblib`,
+  dan `models/tfidf_vectorizer.joblib`
+
+**Struktur folder:**
+
+```text
 project/
-├── data/                 # [L] dataset (jangan upload jika besar)
+├── app.py                         # demo Streamlit
+├── assets/
+│   └── example_reviews.json       # contoh satu kalimat per kelas
+├── data/
+│   ├── indonesian_ai_chatbots_reviews.csv   # tidak di-commit
+│   └── processed/                           # train/val/test, tidak di-commit
+├── docs/
+│   └── 09_LAMPIRAN_B.md
+├── models/
+│   ├── dl_bilstm_final.pt
+│   ├── baseline_linear_svm_tuned.joblib
+│   ├── advanced_xgboost_tuned.joblib
+│   ├── tfidf_vectorizer.joblib
+│   ├── vocab_bilstm.json
+│   ├── prep_config.json
+│   ├── bilstm_final_model_summary.txt
+│   ├── val_metrics_dl_final.json
+│   └── test_metrics_*.json
 ├── notebooks/
-│   ├── 01_learning_problem_eda.ipynb      # [L]
-│   ├── 02_data_preparation.ipynb          # [L]
-│   ├── 03_model_design_baseline_ml.ipynb  # [M]
-│   ├── 04_deep_learning_optimization.ipynb# [M+O]
-│   └── 05_evaluation_comparison.ipynb     # [P]
-├── src/                  # script modular
-├── models/               # model tersimpan
-├── reports/figures/
+│   ├── 01_learning_problem_eda.ipynb
+│   ├── 02_data_preparation.ipynb
+│   ├── 03_model_design_baseline_ml.ipynb
+│   ├── 03_model_design_advanced_ml.ipynb
+│   ├── 04_tuning_baseline_ml.ipynb
+│   ├── 04_tuning_advanced_ml.ipynb
+│   ├── 04_deep_learning_design.ipynb
+│   ├── 05_deep_learning_optimization.ipynb
+│   └── 06_evaluation_comparison.ipynb
+├── reports/
+│   ├── figures/
+│   └── test_predictions.csv
+├── src/
+│   ├── __init__.py
+│   ├── preprocessing.py
+│   ├── sentiment_pipeline.py
+│   ├── dl_model.py
+│   ├── evaluation.py
+│   └── evaluate_test.py
+├── .streamlit/config.toml
 ├── requirements.txt
+├── runtime.txt
 └── README.md
 ```
- 
+
 ### 10.2 Environment & Dependencies
- 
-**Python Version:** [3.8 / 3.9 / 3.10 / 3.11]
- 
+
+**Python Version:** 3.12.9
+
+**Hardware training DL:** NVIDIA GeForce RTX 5060, CUDA, PyTorch 2.14.1+cu130,
+Windows.
+
 **Main Libraries & Versions:**
- 
+
+```text
+numpy==2.4.2
+pandas==3.0.2
+scikit-learn==1.9.1
+scipy==1.18.1
+matplotlib==3.10.8
+emoji==2.16.0
+jupyter==1.1.1
+xgboost==3.4.1
+joblib==1.5.3
+torch==2.14.1
+streamlit==1.56.0
 ```
-numpy==1.24.3
-pandas==2.0.3
-scikit-learn==1.3.0
-matplotlib==3.7.2
-seaborn==0.12.2
- 
-# Deep Learning Framework (pilih salah satu)
-tensorflow==2.14.0  # atau
-torch==2.1.0        # PyTorch
- 
-# Additional libraries (sesuaikan)
-xgboost==1.7.6
-lightgbm==4.0.0
-opencv-python==4.8.0  # untuk computer vision
-nltk==3.8.1           # untuk NLP
-transformers==4.30.0  # untuk BERT, dll
-```
- 
+
 ### 10.3 Reproducibility Checklist
- 
-- [ ] Random seed ditetapkan (misal 42) di semua library
-- [ ] Notebook dapat dijalankan ulang dari awal sampai akhir
-- [ ] Test set tidak dipakai saat training/tuning
-- [ ] Versi library tercatat
----
- 
+
+- [x] Random seed ditetapkan (`42`) di semua library dan split
+- [x] Notebook dapat dijalankan ulang dari awal sampai akhir
+- [x] Test set tidak dipakai saat training/tuning; hanya dipakai di notebook 06
+- [x] Versi library tercatat di `requirements.txt`
+- [x] TF-IDF, tokenizer, dan class weight di-fit hanya pada data training
+- [x] Model final dan metrik test tersimpan
+- [x] Demo Streamlit dapat dijalankan dari model yang tersimpan
+
+### 10.4 Cara Menjalankan
+
+```powershell
+# 1. Clone repository
+git clone https://github.com/Adzer2605/chatbot-sentiment-classification.git
+cd chatbot-sentiment-classification
+
+# 2. Buat environment dan install dependency
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+# 3. Unduh dataset dari Kaggle, letakkan di:
+#    data/indonesian_ai_chatbots_reviews.csv
+
+# 4. Jalankan notebook berurutan
+#    01 -> 02 -> 03 -> 04 -> 05 -> 06
+#    Notebook 02 membuat data/processed/train.csv, val.csv, dan test.csv
+
+# 5. Jalankan demo Streamlit
+streamlit run app.py
+```
+
+Catatan: dataset mentah dan `data/processed/*.csv` tidak di-commit untuk menjaga
+ukuran repo. Notebook `02_data_preparation.ipynb` akan membuat ulang split dari
+dataset mentah dengan `random_state=42`.
+
+### 10.5 Demo Streamlit
+
+Demo menerima ulasan berbahasa Indonesia dan menampilkan sentimen negatif,
+netral, atau positif beserta skor keyakinan. Pengguna dapat memilih tiga model:
+
+- **Bi-LSTM Final** (default, Macro F1 terbaik)
+- **Linear SVM Tuned** (accuracy tertinggi dan paling ringan)
+- **XGBoost Tuned** (pembanding advanced ML)
+
+Tombol **Contoh positif / negatif / netral** mengambil satu kalimat acak dari
+dataset sesuai kelasnya. Tabel dan grafik perbandingan model ditampilkan di
+bawah hasil analisis agar lebih mudah dibaca. Bagian **Cek overfitting**
+menampilkan kurva loss dan akurasi Bi-LSTM per epoch serta diagram gap
+train–validation–test untuk ketiga model.
+
+**Menjalankan lokal:**
+
+```powershell
+streamlit run app.py
+```
+
+**Deploy ke Streamlit Community Cloud:**
+
+1. Push repository ke GitHub.
+2. Buka https://share.streamlit.io dan pilih **New app**.
+3. Pilih repository, branch `main`, dan main file `app.py`.
+4. Deploy. Streamlit akan membaca `requirements.txt` dan `runtime.txt`.
+5. Setelah deploy, isi link demo di halaman informasi proyek.
+
+**Link demo online:** [isi setelah deploy]
+
+Catatan deployment: model final harus ikut ter-commit. `.gitignore` sudah diberi
+pengecualian untuk empat artefak demo (Bi-LSTM, SVM, XGBoost, dan TF-IDF). Jika
+platform membatasi ukuran dependency, pilih Linear SVM di sidebar; aplikasi tetap
+berjalan tanpa memuat bobot Bi-LSTM.
+
 ## 11. TIMELINE PENGERJAAN (6 MINGGU)
  
 Pengerjaan mengikuti urutan lifecycle L → M → O → P dengan satu iterasi perbaikan. Rincian tugas per minggu ada di file panduan terpisah: **Panduan_Tahapan_6_Minggu.md**.
@@ -1045,23 +1337,23 @@ Referensi resmi: [Transforming our world: the 2030 Agenda for Sustainable Develo
  
 ## LAMPIRAN B. FORMULIR PENGAJUAN IDE (DIKUMPULKAN PADA CHECKPOINT 1)
  
-| Komponen                                                 | Isian Mahasiswa |
-| -------------------------------------------------------- | --------------- |
-| Nama / NIM                                               | [ ... ]         |
-| Judul ide                                                | [ ... ]         |
-| SDG & target yang dipilih                                | [ ... ]         |
-| Masalah nyata yang diangkat                              | [ ... ]         |
-| Tugas ML (Target & jenis tugas)                          | [ ... ]         |
-| Objective & metrik utama                                 | [ ... ]         |
-| Dataset (sumber, URL, ukuran, jenis data)                | [ ... ]         |
-| Rencana tiga model (baseline / advanced / deep learning) | [ ... ]         |
-| Risiko & pertimbangan etika (bias, privasi)              | [ ... ]         |
-| Referensi awal (minimal 2)                               | [ ... ]         |
- 
+| Komponen | Isian Mahasiswa |
+| --- | --- |
+| Nama / NIM | Iqbal Abdullah (244311044) & Rindy Cantika Agustina Putri (244311057) |
+| Judul ide | Klasifikasi Sentimen Pengguna terhadap Aplikasi AI Chatbot di Indonesia Menggunakan Pendekatan Deep Learning |
+| SDG & target yang dipilih | **SDG 9** (*Industry, Innovation and Infrastructure*) — **Target 9.5**: Meningkatkan penelitian ilmiah dan kemampuan teknologi sektor industri (khususnya pengembangan infrastruktur NLP dan aplikasi AI). |
+| Masalah nyata yang diangkat | Umpan balik pengguna Indonesia terhadap aplikasi AI Chatbot (ChatGPT, Google Gemini, DeepSeek, Claude, dan lainnya) tersebar dalam puluhan ribu ulasan tidak terstruktur di Google Play Store. Pengembang kesulitan memetakan keluhan spesifik seperti halusinasi jawaban, keterbatasan pemahaman bahasa gaul Indonesia, dan kendala teknis (lag/error). Pihak terdampak: pengguna akhir dan pengembang aplikasi AI. Kontribusi terhadap SDG bersifat tidak langsung. |
+| Tugas ML (Target & jenis tugas) | *Supervised Learning* — Klasifikasi Teks Multikelas (*Multiclass Text Classification / NLP*). **Target ($Y$):** label sentimen ulasan (kolom `sentiment`) dengan tiga kelas: **positif**, **netral**, **negatif**, diprediksi dari teks ulasan (kolom `content`). |
+| Objective & metrik utama | **Objective:** Meminimalkan *hinge loss* + regularisasi L2 (Linear SVM) serta *multi-class log-loss* / *categorical cross-entropy* (XGBoost dan Bi-LSTM). **Metrik Utama:** *F1-Score* (Weighted/Macro) dan *Accuracy*, dilengkapi *Precision*, *Recall*, dan *Confusion Matrix*. |
+| Dataset (sumber, URL, ukuran, jenis data) | **Sumber:** Kaggle, *Indonesian AI Mobile Apps Sentiment Dataset (2026)* (khairan7). **URL:** https://www.kaggle.com/datasets/khairan7/indonesian-ai-mobile-apps-sentiment-dataset-2026. **Ukuran:** 29.198 baris × 15 kolom, ±6,6 MB, ulasan Juni 2023 – November 2026. Distribusi label: positif 13.921 (47,7%), negatif 10.707 (36,7%), netral 4.570 (15,7%). **Jenis Data:** Teks/NLP, CSV UTF-8 (`indonesian_ai_chatbots_reviews.csv`). |
+| Rencana tiga model (baseline / advanced / deep learning) | 1. **Baseline:** *Linear Support Vector Machine (Linear SVM)* dengan fitur **TF-IDF**.<br>2. **Advanced:** **XGBoost** dengan fitur TF-IDF dan fitur numerik tambahan (`contentLength`, `n_excl`), di-*tuning* dengan *hyperparameter tuning*.<br>3. **Deep Learning:** **Bidirectional LSTM (Bi-LSTM)** dengan *Word Embedding*, dilatih minimal 10 *epoch* (optimizer Adam/AdamW, regularisasi *Dropout*). |
+| Risiko & pertimbangan etika (bias, privasi) | **Privasi:** ulasan publik tetapi memuat `userName`; kolom identitas tidak digunakan dan analisis dilakukan agregat. **Bias representasi:** ulasan Play Store cenderung didominasi pengalaman ekstrem, sarkasme, dan bahasa gaul. **Kualitas label:** label diturunkan dari rating bintang, bukan anotasi manual, sehingga ada *noise* label. Ditemukan 5.666 teks duplikat (19,4%) yang ditangani melalui deduplikasi sebelum splitting. **Dampak salah prediksi:** keluhan negatif yang terprediksi positif dapat membuat bug kritis terabaikan; dimitigasi dengan F1-Score dan *confusion matrix*. |
+| Referensi awal (minimal 2) | 1. Minaee, S., Kalchbrenner, N., Cambria, E., Nikzad, N., Chenaghlu, M., & Gao, J. (2021). Deep Learning–based Text Classification: A Comprehensive Review. *ACM Computing Surveys (CSUR)*, 54(3), 1–40.<br>2. Chen, T., & Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 785–794.<br>3. Goodfellow, I., Bengio, Y., & Courville, A. (2016). *Deep Learning*. MIT Press. |
+
 **Kriteria persetujuan dosen:**
- 
-- [ ] Ide berasal dari mahasiswa dan tidak duplikat
-- [ ] Selaras jelas dengan satu SDG dan targetnya
-- [ ] Dapat dirumuskan sebagai masalah ML dengan target yang jelas
-- [ ] Dataset tersedia, legal/etis digunakan, dan cukup besar
-- [ ] Layak untuk tiga model termasuk deep learning dalam 6 minggu
+
+- [x] Ide berasal dari mahasiswa dan tidak duplikat
+- [x] Selaras jelas dengan satu SDG dan targetnya
+- [x] Dapat dirumuskan sebagai masalah ML dengan target yang jelas
+- [x] Dataset tersedia, legal/etis digunakan, dan cukup besar
+- [x] Layak untuk tiga model termasuk deep learning dalam 6 minggu
