@@ -1,0 +1,35 @@
+[
+  {
+    "model": "Linear SVM (Tuned)",
+    "train_accuracy": 0.850494987073586,
+    "validation_accuracy": 0.6762801648028252,
+    "test_accuracy": 0.6799058546631362,
+    "train_macro_f1": 0.8224943887325571,
+    "validation_macro_f1": 0.5814611444170871,
+    "test_macro_f1": 0.5924633830643332,
+    "gap_accuracy": 0.1705891324104497,
+    "gap_macro_f1": 0.23003100566822388
+  },
+  {
+    "model": "XGBoost (Tuned)",
+    "train_accuracy": 0.7455072829308279,
+    "validation_accuracy": 0.6247792819305473,
+    "test_accuracy": 0.6301853486319505,
+    "train_macro_f1": 0.7184335210880795,
+    "validation_macro_f1": 0.5691026307709447,
+    "test_macro_f1": 0.5804735208023732,
+    "gap_accuracy": 0.11532193429887738,
+    "gap_macro_f1": 0.1379600002857062
+  },
+  {
+    "model": "Bi-LSTM (Final)",
+    "train_accuracy": 0.8495491519011287,
+    "validation_accuracy": 0.6486168334314303,
+    "test_accuracy": 0.6587231538687849,
+    "train_macro_f1": 0.8267054101456909,
+    "validation_macro_f1": 0.5911641918618594,
+    "test_macro_f1": 0.6061515503110751,
+    "gap_accuracy": 0.1908259980323438,
+    "gap_macro_f1": 0.22055385983461573
+  }
+]
