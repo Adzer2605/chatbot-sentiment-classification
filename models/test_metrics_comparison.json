@@ -1,0 +1,104 @@
+[
+  {
+    "model": "Linear SVM (Tuned)",
+    "accuracy": 0.6799058546631362,
+    "macro_precision": 0.596381085312537,
+    "macro_recall": 0.5923678459462662,
+    "macro_f1": 0.5924633830643332,
+    "weighted_precision": 0.6662060799754582,
+    "weighted_recall": 0.6799058546631362,
+    "weighted_f1": 0.6717289627042741,
+    "per_class": {
+      "negatif": {
+        "precision": 0.710625,
+        "recall": 0.7761092150170649,
+        "f1": 0.7419249592169658,
+        "support": 1465
+      },
+      "netral": {
+        "precision": 0.32027649769585254,
+        "recall": 0.25045045045045045,
+        "f1": 0.2810920121334681,
+        "support": 555
+      },
+      "positif": {
+        "precision": 0.7582417582417582,
+        "recall": 0.7505438723712835,
+        "f1": 0.7543731778425656,
+        "support": 1379
+      }
+    },
+    "train_time_sec": 0.5196240000000216,
+    "inference_time_sec": 0.04640800000015588,
+    "n_samples": 3399,
+    "optimization_time_sec": 40.55103373527527
+  },
+  {
+    "model": "XGBoost (Tuned)",
+    "accuracy": 0.6301853486319505,
+    "macro_precision": 0.5841522366085427,
+    "macro_recall": 0.5850766848393363,
+    "macro_f1": 0.5804735208023732,
+    "weighted_precision": 0.6592897052800929,
+    "weighted_recall": 0.6301853486319505,
+    "weighted_f1": 0.6420354801684097,
+    "per_class": {
+      "negatif": {
+        "precision": 0.7207001522070016,
+        "recall": 0.6464163822525597,
+        "f1": 0.6815401223461677,
+        "support": 1465
+      },
+      "netral": {
+        "precision": 0.28846153846153844,
+        "recall": 0.40540540540540543,
+        "f1": 0.33707865168539325,
+        "support": 555
+      },
+      "positif": {
+        "precision": 0.7432950191570882,
+        "recall": 0.7034082668600435,
+        "f1": 0.7228017883755589,
+        "support": 1379
+      }
+    },
+    "train_time_sec": 7.727503299713135,
+    "inference_time_sec": 0.08667209999975967,
+    "n_samples": 3399,
+    "optimization_time_sec": 326.62039732933044
+  },
+  {
+    "model": "Bi-LSTM (Final)",
+    "accuracy": 0.6587231538687849,
+    "macro_precision": 0.6098016707143299,
+    "macro_recall": 0.6102169126683602,
+    "macro_f1": 0.6061515503110751,
+    "weighted_precision": 0.6873616260545593,
+    "weighted_recall": 0.6587231538687849,
+    "weighted_f1": 0.6705692113318344,
+    "per_class": {
+      "negatif": {
+        "precision": 0.7469180565627266,
+        "recall": 0.7030716723549488,
+        "f1": 0.7243319268635724,
+        "support": 1465
+      },
+      "netral": {
+        "precision": 0.304177545691906,
+        "recall": 0.4198198198198198,
+        "f1": 0.35276305828917487,
+        "support": 555
+      },
+      "positif": {
+        "precision": 0.7783094098883573,
+        "recall": 0.7077592458303118,
+        "f1": 0.7413596657804785,
+        "support": 1379
+      }
+    },
+    "train_time_sec": 15.161292791366577,
+    "inference_time_sec": 0.761469500000203,
+    "n_samples": 3399,
+    "optimization_time_sec": 75.55029392242432
+  }
+]

@@ -1,0 +1,34 @@
+{
+  "model": "Bi-LSTM (Final)",
+  "accuracy": 0.6587231538687849,
+  "macro_precision": 0.6098016707143299,
+  "macro_recall": 0.6102169126683602,
+  "macro_f1": 0.6061515503110751,
+  "weighted_precision": 0.6873616260545593,
+  "weighted_recall": 0.6587231538687849,
+  "weighted_f1": 0.6705692113318344,
+  "per_class": {
+    "negatif": {
+      "precision": 0.7469180565627266,
+      "recall": 0.7030716723549488,
+      "f1": 0.7243319268635724,
+      "support": 1465
+    },
+    "netral": {
+      "precision": 0.304177545691906,
+      "recall": 0.4198198198198198,
+      "f1": 0.35276305828917487,
+      "support": 555
+    },
+    "positif": {
+      "precision": 0.7783094098883573,
+      "recall": 0.7077592458303118,
+      "f1": 0.7413596657804785,
+      "support": 1379
+    }
+  },
+  "train_time_sec": 15.161292791366577,
+  "inference_time_sec": 0.761469500000203,
+  "n_samples": 3399,
+  "optimization_time_sec": 75.55029392242432
+}

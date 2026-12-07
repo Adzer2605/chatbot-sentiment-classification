@@ -1,0 +1,34 @@
+{
+  "model": "XGBoost (Tuned)",
+  "accuracy": 0.6301853486319505,
+  "macro_precision": 0.5841522366085427,
+  "macro_recall": 0.5850766848393363,
+  "macro_f1": 0.5804735208023732,
+  "weighted_precision": 0.6592897052800929,
+  "weighted_recall": 0.6301853486319505,
+  "weighted_f1": 0.6420354801684097,
+  "per_class": {
+    "negatif": {
+      "precision": 0.7207001522070016,
+      "recall": 0.6464163822525597,
+      "f1": 0.6815401223461677,
+      "support": 1465
+    },
+    "netral": {
+      "precision": 0.28846153846153844,
+      "recall": 0.40540540540540543,
+      "f1": 0.33707865168539325,
+      "support": 555
+    },
+    "positif": {
+      "precision": 0.7432950191570882,
+      "recall": 0.7034082668600435,
+      "f1": 0.7228017883755589,
+      "support": 1379
+    }
+  },
+  "train_time_sec": 7.727503299713135,
+  "inference_time_sec": 0.08667209999975967,
+  "n_samples": 3399,
+  "optimization_time_sec": 326.62039732933044
+}
