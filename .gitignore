@@ -229,3 +229,9 @@ models/*.pkl
 models/*.h5
 models/*.keras
 models/*.pt
+
+# Artefak yang dibutuhkan demo Streamlit
+!models/baseline_linear_svm_tuned.joblib
+!models/advanced_xgboost_tuned.joblib
+!models/dl_bilstm_final.pt
+!models/tfidf_vectorizer.joblib
