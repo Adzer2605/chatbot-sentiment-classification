@@ -1077,7 +1077,7 @@ dipilih, bukan semuanya sudah dikerjakan.
 **Data:**
 
 - [x] Mengumpulkan lebih banyak data, terutama ulasan netral
-- [x] Menambah variasi data dari platform lain (App Store, media sosial)
+- [ ] Menambah variasi data dari platform lain (App Store, media sosial)
 - [x] Feature engineering lebih lanjut: indikator negasi, kontras, dan sarkasme
 - [x] Anotasi manual subset untuk mengukur dan mengurangi label noise
 
@@ -1221,7 +1221,7 @@ pip install -r requirements.txt
 #    Notebook 02 membuat data/processed/train.csv, val.csv, dan test.csv
 
 # 5. Jalankan demo Streamlit
-streamlit run app.py
+python -m streamlit run app.py
 ```
 
 Catatan: dataset mentah dan `data/processed/*.csv` tidak di-commit untuk menjaga
@@ -1246,7 +1246,7 @@ train–validation–test untuk ketiga model.
 **Menjalankan lokal:**
 
 ```powershell
-streamlit run app.py
+python -m streamlit run app.py
 ```
 
 **Deploy ke Streamlit Community Cloud:**
