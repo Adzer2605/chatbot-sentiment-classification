@@ -28,8 +28,8 @@
         "support": 1379
       }
     },
-    "train_time_sec": 0.5196240000000216,
-    "inference_time_sec": 0.04640800000015588,
+    "train_time_sec": 0.5677772000000232,
+    "inference_time_sec": 0.04818990000001122,
     "n_samples": 3399,
     "optimization_time_sec": 40.55103373527527
   },
@@ -63,7 +63,7 @@
       }
     },
     "train_time_sec": 7.727503299713135,
-    "inference_time_sec": 0.08667209999975967,
+    "inference_time_sec": 0.10178150000001551,
     "n_samples": 3399,
     "optimization_time_sec": 326.62039732933044
   },
@@ -96,9 +96,9 @@
         "support": 1379
       }
     },
-    "train_time_sec": 15.161292791366577,
-    "inference_time_sec": 0.761469500000203,
+    "train_time_sec": 26.245952367782593,
+    "inference_time_sec": 0.7809644999999819,
     "n_samples": 3399,
-    "optimization_time_sec": 75.55029392242432
+    "optimization_time_sec": 83.35132384300232
   }
 ]

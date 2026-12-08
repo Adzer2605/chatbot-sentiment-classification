@@ -85,7 +85,7 @@ Untuk memahami persepsi masyarakat secara komprehensif, dibutuhkan sistem otomat
  
 ### 2.3 Ringkasan Alur Lifecycle Proyek
  
-Pada tahap **L**, masalah dirumuskan sebagai klasifikasi teks multikelas (positif, netral, negatif) menggunakan dataset `indonesian_ai_chatbots_reviews.csv` (29.198 ulasan periode Juni 2023 – November 2026), dilanjutkan pembersihan teks, normalisasi bahasa tidak baku, ekstraksi fitur TF-IDF / tokenisasi, dan *stratified splitting* tanpa *data leakage*. Pada tahap **M**, dirancang tiga model: Linear SVM sebagai baseline, XGBoost sebagai model advanced, serta Bidirectional LSTM (Bi-LSTM) dengan *Word Embedding* sebagai model deep learning. Pada tahap **O**, dilakukan *hyperparameter tuning* untuk model ML serta optimasi *learning rate*, *batch size*, *dropout*, dan pelatihan minimal 10 *epoch* untuk Bi-LSTM. Pada tahap **P**, ketiga model dievaluasi pada *test set* menggunakan Accuracy, F1-Score, dan Confusion Matrix, lalu hasil *error analysis* digunakan untuk satu iterasi perbaikan pada tahap L/M/O.
+Pada tahap **L**, masalah dirumuskan sebagai klasifikasi teks multikelas (positif, netral, negatif) menggunakan dataset `indonesian_ai_chatbots_reviews.csv` (29.198 ulasan periode Juni 2023 – November 2026), dilanjutkan pembersihan teks, normalisasi bahasa tidak baku, ekstraksi fitur TF-IDF / tokenisasi, dan *stratified splitting* tanpa *data leakage*. Pada tahap **M**, dirancang tiga model: Linear SVM sebagai baseline, XGBoost sebagai model advanced, serta Bidirectional LSTM (Bi-LSTM) dengan *Word Embedding* sebagai model deep learning. Pada tahap **O**, dilakukan *hyperparameter tuning* untuk model ML serta optimasi *learning rate*, *batch size*, *dropout*, dan pelatihan maksimal 100 *epoch* dengan *early stopping* untuk Bi-LSTM. Pada tahap **P**, ketiga model dievaluasi pada *test set* menggunakan Accuracy, F1-Score, dan Confusion Matrix, lalu hasil *error analysis* digunakan untuk satu iterasi perbaikan pada tahap L/M/O.
  
 ---
  
@@ -124,7 +124,7 @@ Pada tahap **L**, masalah dirumuskan sebagai klasifikasi teks multikelas (positi
  
 #### **Model 3 – Deep Learning Model (WAJIB)**
  
-**Bidirectional LSTM (Bi-LSTM)** dengan Word Embedding (jenis data: teks). Model ini dipilih untuk menutupi keterbatasan Linear SVM dan XGBoost yang hanya melihat frekuensi kata tanpa urutan. Bi-LSTM memproses urutan token dari dua arah (maju dan mundur) sehingga mampu menangkap konteks kalimat, negasi, dan hubungan semantik antar kata. Model dilatih minimal 10 epoch dengan optimizer Adam, regularisasi Dropout, plot loss dan accuracy per epoch, serta evaluasi penuh pada test set.
+**Bidirectional LSTM (Bi-LSTM)** dengan Word Embedding (jenis data: teks). Model ini dipilih untuk menutupi keterbatasan Linear SVM dan XGBoost yang hanya melihat frekuensi kata tanpa urutan. Bi-LSTM memproses urutan token dari dua arah (maju dan mundur) sehingga mampu menangkap konteks kalimat, negasi, dan hubungan semantik antar kata. Model dilatih maksimal 100 epoch dengan early stopping, optimizer AdamW, regularisasi Dropout, plot loss dan accuracy per epoch, serta evaluasi penuh pada test set.
  
 ---
  
@@ -607,9 +607,9 @@ Dataset terdiri dari teks ulasan pendek berurutan (`MAX_LEN=64` token) dengan ba
 - Loss function: CrossEntropyLoss (dengan class_weight [0.7736, 2.0379, 0.8219])
 - Metrics: Accuracy, Macro F1-Score, Weighted F1-Score
 - Batch size: 64
-- Epochs: 15 (minimal 10 epoch; best checkpoint di epoch 15)
+- Epochs: maksimal 100 dengan early stopping (min_epochs=10, patience=10); berhenti di epoch 25, best checkpoint epoch 15
 - Validation set: val.csv terpisah (3.398 sampel; test.csv tidak dipakai)
-- Callbacks: ModelCheckpoint (berdasarkan Val Macro F1 terbaik), ReduceLROnPlateau, EarlyStopping (min_epochs=10, patience=4)
+- Callbacks: ModelCheckpoint (berdasarkan Val Macro F1 terbaik), ReduceLROnPlateau, EarlyStopping (min_epochs=10, patience=10)
 - Regularisasi: Dropout (0.3 embedding/LSTM, 0.4 head) + weight_decay=1e-4 + clip_grad_norm_(max_norm=1.0)
 ```
 
@@ -617,12 +617,12 @@ Dataset terdiri dari teks ulasan pendek berurutan (`MAX_LEN=64` token) dengan ba
 
 | Eksperimen | Learning Rate | Batch Size | Regularisasi | Best Epoch | Val Loss | Val Acc | Val Macro F1 | Val Weighted F1 | Train Time |
 | ---------- | ------------- | ---------- | ------------ | ---------- | -------- | ------- | ------------ | --------------- | ---------- |
-| **Exp-1 (Terpilih)** | **1e-3** | **64** | **Drop 0.3/0.4, WD 1e-4** | 11 | 1.0244 | 0.6445 | **0.5912** | 0.6587 | 27.72s |
-| Exp-2 | 5e-4 | 32 | Drop 0.4/0.5, WD 5e-4 | 10 | 0.9225 | **0.6551** | 0.5901 | **0.6630** | 22.73s |
-| Exp-3 | 8e-4 | 128 | Drop 0.35/0.45, WD 3e-4, LS 0.05 | 7 | **0.9138** | 0.6421 | 0.5890 | 0.6572 | **7.93s** |
+| **Exp-1 (Terpilih)** | **1e-3** | **64** | **Drop 0.3/0.4, WD 1e-4** | 11 | 1.0244 | 0.6445 | **0.5912** | 0.6587 | 24.33s |
+| Exp-2 | 5e-4 | 32 | Drop 0.4/0.5, WD 5e-4 | 10 | 0.9225 | **0.6551** | 0.5901 | **0.6630** | 23.66s |
+| Exp-3 | 8e-4 | 128 | Drop 0.35/0.45, WD 3e-4, LS 0.05 | 7 | **0.9138** | 0.6421 | 0.5890 | 0.6572 | **9.12s** |
 
 **Alasan Pemilihan Konfigurasi Final (`Exp-1`):**  
-Sesuai fokus masalah pada dataset *imbalanced* (Bab 3.2 & Bab 7.1), metrik utama pemodelan adalah **Val Macro F1**. `Exp-1` (`lr=1e-3`, `batch_size=64`, `dropout=0.3/0.4`, `weight_decay=1e-4`) mencapai **Val Macro F1 tertinggi (`0.5912`)** dibanding `Exp-2` (`0.5901`) dan `Exp-3` (`0.5890`), sehingga dipilih untuk pelatihan model final selama 15 epoch. (`Exp-2` tetap dicatat sebagai kandidat alternatif yang unggul pada `Val Accuracy` `0.6551` dan `Val Loss` lebih rendah `0.9225`).
+Sesuai fokus masalah pada dataset *imbalanced* (Bab 3.2 & Bab 7.1), metrik utama pemodelan adalah **Val Macro F1**. `Exp-1` (`lr=1e-3`, `batch_size=64`, `dropout=0.3/0.4`, `weight_decay=1e-4`) mencapai **Val Macro F1 tertinggi (`0.5912`)** dibanding `Exp-2` (`0.5901`) dan `Exp-3` (`0.5890`), sehingga dipilih untuk pelatihan model final dengan maksimal 100 epoch dan early stopping. (`Exp-2` tetap dicatat sebagai kandidat alternatif yang unggul pada `Val Accuracy` `0.6551` dan `Val Loss` lebih rendah `0.9225`).
 
 #### 6.3.5 Implementasi (Ringkas) **[M + O]**
 
@@ -646,11 +646,11 @@ class SentimentBiLSTM(nn.Module):
         self.fc_out = nn.Linear(64, num_classes)
 ```
 
-Pelatihan final dijalankan 15 epoch dengan `AdamW(lr=1e-3, weight_decay=1e-4)`, `ReduceLROnPlateau(mode='min', factor=0.5, patience=2)`, `CrossEntropyLoss(weight=class_weights)`, `clip_grad_norm_(max_norm=1.0)`, dan `ModelCheckpoint` berdasarkan `Val Macro F1`. Model final tersimpan di `models/dl_bilstm_final.pt` dan metriknya di `models/val_metrics_dl_final.json`.
+Pelatihan final dijalankan dengan batas maksimal 100 epoch dan early stopping (`min_epochs=10`, `patience=10`). Pada run terakhir, training berhenti di epoch 25 dan checkpoint terbaik tetap epoch 15. Konfigurasi optimizer: `AdamW(lr=1e-3, weight_decay=1e-4)`, `ReduceLROnPlateau(mode='min', factor=0.5, patience=2)`, `CrossEntropyLoss(weight=class_weights)`, `clip_grad_norm_(max_norm=1.0)`, dan `ModelCheckpoint` berdasarkan `Val Macro F1`. Model final tersimpan di `models/dl_bilstm_final.pt` dan metriknya di `models/val_metrics_dl_final.json`.
 
 #### 6.3.6 Training Process & Diagnosis Optimasi **[O]**
 
-**Training Time:** `15.17s` untuk 15 epoch model final (`val_inf_time = 0.0620s`)  
+**Training Time:** `26.25s` untuk 25 epoch (early stop dari maksimal 100 epoch; `val_inf_time = 0.0680s`)  
 **Computational Resource:** GPU `NVIDIA GeForce RTX 5060` (`cuda`, PyTorch `2.14.1+cu130`), Local (Windows)
 
 **Training History Visualization:**  
@@ -664,16 +664,18 @@ Plot **Training & Validation Loss** serta **Accuracy & Macro F1 per Epoch** ters
 | 8 | 5.0e-4 | 0.6636 | 0.9553 | 0.7337 | 0.6142 | 0.5766 |
 | 10 | 5.0e-4 | 0.6150 | 1.0072 | 0.7536 | 0.6416 | 0.5908 |
 | 11 | 2.5e-4 | 0.5839 | 1.0244 | 0.7639 | 0.6445 | **0.5912** |
-| 15 | 1.25e-4 | **0.5471** | 1.1008 | **0.7835** | 0.6486 | **0.5912** |
+| 15 | 1.25e-4 | 0.5471 | 1.1008 | 0.7835 | 0.6486 | **0.5912** |
+| 20 | 3.125e-5 | 0.5258 | 1.1466 | 0.7932 | 0.6469 | 0.5854 |
+| 25 | 1.5625e-5 | **0.5136** | 1.1439 | **0.7954** | 0.6442 | 0.5857 |
 
-*Evaluasi model final (`best_epoch=15`) pada `val.csv` (3.398 sampel):* **Val Accuracy 0.6486**, **Val Macro Precision 0.5957**, **Val Macro Recall 0.5930**, **Val Macro F1 0.5912**, **Val Weighted F1 0.6608** (`negatif` F1 `0.7207`, `netral` F1 `0.3168`, `positif` F1 `0.7359`; `train_accuracy` pasca-epoch 15 `0.8495`).
+*Evaluasi model final (`best_epoch=15`, training berhenti di epoch 25 karena early stopping) pada `val.csv` (3.398 sampel):* **Val Accuracy 0.6486**, **Val Macro Precision 0.5957**, **Val Macro Recall 0.5930**, **Val Macro F1 0.5912**, **Val Weighted F1 0.6608** (`negatif` F1 `0.7207`, `netral` F1 `0.3168`, `positif` F1 `0.7359`; `train_accuracy` pasca-early-stop `0.8495`).
 
 **Diagnosis Training:**
 
-- **Apakah model mengalami overfitting?** Ya, terdapat *overfitting* ringan–sedang setelah epoch 4: `train_loss` terus turun hingga `0.5471` (`train_acc` epoch 15 `0.7835`), sedangkan `val_loss` mencapai minimum di epoch 4 (`0.8629`) lalu naik menjadi `1.1008` pada epoch 15. Meski demikian, `val_macro_f1` tetap meningkat hingga `0.5912` (naik dari `0.5829` pada sanity check) karena pembobotan kelas membantu recall kelas `netral` mencapai `0.3741`.
-- **Apakah model sudah converge?** Ya, sejak epoch 11–15 perubahan `train_loss` sudah melandai (`0.5839 → 0.5471`) dan `val_macro_f1` stabil di rentang `0.5837–0.5912`.
-- **Apakah perlu lebih banyak epoch?** Tidak perlu; memperpanjang epoch di atas 15 berisiko memperlebar kenaikan `val_loss` tanpa peningkatan `val_macro_f1` yang berarti.
-- **Apakah learning rate sesuai?** Ya, `lr=1e-3` yang diturunkan otomatis oleh `ReduceLROnPlateau` (`1.0e-3 → 5.0e-4 → 2.5e-4 → 1.25e-4`) mempercepat penurunan *loss* di awal lalu menstabilkan pembaruan bobot pada epoch akhir sehingga menghasilkan **Val Macro F1 tertinggi (`0.5912`)** di antara seluruh model sejauh ini.
+- **Apakah model mengalami overfitting?** Ya, terdapat *overfitting* ringan–sedang setelah epoch 4: `train_loss` terus turun hingga `0.5136` (`train_acc` epoch 25 `0.7954`), sedangkan `val_loss` mencapai minimum di epoch 4 (`0.8629`) lalu naik menjadi `1.1439` pada epoch 25. Checkpoint terbaik tetap epoch 15 (`val_loss` `1.1008`, Val Macro F1 `0.5912`). Early stopping dengan `patience=10` menghentikan training di epoch 25, tetapi tidak menghapus overfitting yang sudah terjadi sebelum epoch tersebut.
+- **Apakah model sudah converge?** Ya, sejak epoch 11–25 perubahan `train_loss` melandai (`0.5839 → 0.5136`) dan `val_macro_f1` stabil di rentang `0.5854–0.5912`.
+- **Apakah perlu lebih banyak epoch?** Tidak. Batas maksimal 100 epoch tidak tercapai karena early stopping berhenti di epoch 25. Menambah epoch hanya menaikkan `val_loss` tanpa peningkatan `val_macro_f1` yang berarti.
+- **Apakah learning rate sesuai?** Ya, `ReduceLROnPlateau` menurunkan LR bertahap (`1.0e-3 → 5.0e-4 → 2.5e-4 → 1.25e-4 → 3.125e-5 → 1.5625e-5`). LR kecil di akhir membantu menstabilkan pembaruan bobot, dan **Val Macro F1 tertinggi (`0.5912`)** tetap dicapai pada checkpoint epoch 15.
 
 #### 6.3.7 Model Summary
 
@@ -741,7 +743,7 @@ analysis di Bab 7.4.
 - Weighted Precision: 0.6662
 - Weighted Recall: 0.6799
 - Weighted F1: 0.6717
-- Train final: 0.52 s | Optimasi GridSearchCV: 40.55 s | Inference: 0.046 s
+- Train final: 0.57 s | Optimasi GridSearchCV: 40.55 s | Inference: 0.048 s
 ```
 
 | Kelas | Precision | Recall | F1-Score | Support |
@@ -769,7 +771,7 @@ linear yang kuat dan paling cepat.
 - Weighted Precision: 0.6593
 - Weighted Recall: 0.6302
 - Weighted F1: 0.6420
-- Train final: 7.73 s | Optimasi total: 326.62 s | Inference: 0.087 s
+- Train final: 7.73 s | Optimasi total: 326.62 s | Inference: 0.102 s
 ```
 
 | Kelas | Precision | Recall | F1-Score | Support |
@@ -802,7 +804,7 @@ sentimen seperti "sangat membantu", "sangat buruk", "mantap", dan "jelek".
 - Weighted Precision: 0.6874
 - Weighted Recall: 0.6587
 - Weighted F1: 0.6706
-- Train final: 15.16 s | Optimasi total: 75.55 s | Inference: 0.762 s
+- Train final: 26.25 s (25 epoch, early stop dari 100) | Optimasi total: 83.35 s | Inference: 0.781 s
 ```
 
 | Kelas | Precision | Recall | F1-Score | Support |
@@ -842,9 +844,9 @@ sarkasme, dan keluhan implisit. Prediksi lengkap tersedia di
 
 | Model | Accuracy | Macro Precision | Macro Recall | Macro F1 | Weighted F1 | Train Final (s) | Inference (s) | Optimasi Total (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Baseline — Linear SVM Tuned | **0.6799** | 0.5964 | 0.5924 | 0.5925 | **0.6717** | **0.52** | **0.046** | 40.55 |
-| Advanced — XGBoost Tuned | 0.6302 | 0.5842 | 0.5851 | 0.5805 | 0.6420 | 7.73 | 0.087 | 326.62 |
-| Deep Learning — Bi-LSTM Final | 0.6587 | **0.6098** | **0.6102** | **0.6062** | 0.6706 | 15.16 | 0.762 | 75.55 |
+| Baseline — Linear SVM Tuned | **0.6799** | 0.5964 | 0.5924 | 0.5925 | **0.6717** | **0.57** | **0.048** | 40.55 |
+| Advanced — XGBoost Tuned | 0.6302 | 0.5842 | 0.5851 | 0.5805 | 0.6420 | 7.73 | 0.102 | 326.62 |
+| Deep Learning — Bi-LSTM Final | 0.6587 | **0.6098** | **0.6102** | **0.6062** | 0.6706 | 26.25 | 0.781 | 83.35 |
 
 **Visualisasi Perbandingan:**
 
@@ -863,7 +865,7 @@ lebih tinggi 7,17 poin dari SVM (0.2811) dan 1,57 poin dari XGBoost (0.3371).
 
 Jika prioritasnya accuracy atau kecepatan, **Linear SVM Tuned** lebih baik:
 accuracy 0.6799 dan inferensi sekitar 16 kali lebih cepat dari Bi-LSTM
-(0.046 s vs 0.762 s untuk 3.399 ulasan). Weighted F1 kedua model hampir sama
+(0.048 s vs 0.781 s untuk 3.399 ulasan). Weighted F1 kedua model hampir sama
 (0.6717 vs 0.6706). Jadi keputusan model terbaik bergantung pada tujuan:
 keseimbangan antar kelas (Bi-LSTM) atau latensi dan kesederhanaan (SVM).
 
@@ -881,12 +883,12 @@ keseimbangan antar kelas (Bi-LSTM) atau latensi dan kesederhanaan (SVM).
 
 #### 3. Trade-off
 
-- **Linear SVM:** paling cepat dilatih (0.52 s fit final, 40.55 s termasuk
-  GridSearchCV) dan paling cepat untuk inferensi (0.046 s). Kelemahannya adalah
+- **Linear SVM:** paling cepat dilatih (0.57 s fit final, 40.55 s termasuk
+  GridSearchCV) dan paling cepat untuk inferensi (0.048 s). Kelemahannya adalah
   asumsi linear dan performa netral yang rendah.
 - **XGBoost:** paling mahal untuk optimasi (326.62 s), tetapi tidak memberi
   peningkatan accuracy. Kelebihannya hanya pada recall netral.
-- **Bi-LSTM:** waktu optimasi 75.55 s dan inferensi 0.762 s, jauh lebih berat
+- **Bi-LSTM:** waktu optimasi 83.35 s dan inferensi 0.781 s, jauh lebih berat
   dari SVM. Imbalannya adalah Macro F1 dan F1 netral tertinggi. Untuk aplikasi
   produksi bervolume besar, SVM lebih praktis; untuk analisis yang menekankan
   keseimbangan kelas, Bi-LSTM lebih tepat.
@@ -941,15 +943,18 @@ Contoh kesalahan Bi-LSTM:
 ![Cek overfitting train vs validation vs test](reports/figures/overfitting_check.png)
 
 **Kurva epoch Bi-LSTM:** val loss mencapai minimum pada epoch 4 (0,8629), lalu
-naik ke 1,1008 pada epoch 15, sementara train loss terus turun dari 0,9931 ke
-0,5471. Checkpoint dipilih berdasarkan Val Macro F1, bukan val loss, sehingga
-model final memakai epoch 15 (Val Macro F1 0,5912). Artinya, bobot yang disimpan
-sudah melewati titik overfitting ringan–sedang. Early stopping murni berbasis val
-loss (tanpa `min_epochs`) akan berhenti di sekitar epoch 4–7; skenario itu perlu
+naik ke 1,1439 pada epoch 25, sementara train loss terus turun dari 0,9931 ke
+0,5136. Training dibatasi maksimal 100 epoch dan early stopping memakai
+`patience=10`; proses berhenti di epoch 25. Checkpoint dipilih berdasarkan Val
+Macro F1, bukan val loss, sehingga model final memakai epoch 15 (Val Macro F1
+0,5912, val loss 1,1008). Artinya, bobot yang disimpan sudah melewati titik
+overfitting ringan–sedang, dan early stopping hanya membatasi jumlah epoch, bukan
+menghapus overfitting. Early stopping murni berbasis val loss (tanpa
+`min_epochs`) akan berhenti lebih awal, di sekitar epoch 4–7; skenario itu perlu
 dilatih dan diuji ulang sebelum diklaim lebih baik, karena Val Macro F1 pada epoch
 tersebut masih 0,5778–0,5872.
 
-Skor validasi dan test sangat dekat (selisih 0,28–1,01 poin), sehingga tidak ada
+Skor validasi dan test sangat dekat (selisih 0,36–1,01 poin), sehingga tidak ada
 indikasi distribusi test yang berbeda atau kebocoran data. Gap train–test yang
 besar menunjukkan **overfitting**, terutama pada SVM dan Bi-LSTM. XGBoost memiliki
 gap lebih kecil, tetapi performa absolutnya juga paling rendah (underfitting
@@ -976,7 +981,7 @@ bagian **Cek overfitting** di demo Streamlit.
 | Kelas netral minoritas dan sulit diprediksi | [L] data | Deduplikasi teks, hapus label konflik, `class_weight` hanya pada train | Data 29.198 → 22.656 baris; netral tetap dipelajari, tetapi F1 netral masih 0.28–0.35 |
 | Gap train–val baseline 29,60 poin | [O] optimasi | GridSearchCV: `C=0.2`, `max_features=15.000`, `min_df=3` | Val accuracy 0.6530 → 0.6763; gap turun menjadi 17,42 poin |
 | XGBoost tuning tidak mengalahkan SVM | [M] desain | XGBoost dipertahankan sebagai pembanding, bukan model final | Recall netral naik, tetapi Macro F1 dan accuracy lebih rendah |
-| Val loss Bi-LSTM naik setelah epoch 4 | [O] optimasi | `ReduceLROnPlateau`, early stopping, checkpoint Macro F1, dropout + weight decay | Val Macro F1 0.5829 → 0.5912; test Macro F1 0.6062 |
+| Val loss Bi-LSTM naik setelah epoch 4 | [O] optimasi | `ReduceLROnPlateau`, early stopping (maks. 100 epoch, patience 10), checkpoint Macro F1, dropout + weight decay | Training berhenti di epoch 25; best epoch 15; Val Macro F1 0.5829 → 0.5912; test Macro F1 0.6062 |
 | Netral masih sering diprediksi negatif | [L]/[M] iterasi berikutnya | Tambah fitur negasi/kontras atau coba IndoBERT/transformer | Belum diimplementasikan; dicatat sebagai future work |
 
 Iterasi yang sudah dilakukan (data cleaning, tuning SVM, optimasi Bi-LSTM)
@@ -988,7 +993,8 @@ kemudian diuji sekali pada test set.
 ### 8.1 Kesimpulan Utama
 
 **Model Terbaik:** Bi-LSTM Final berdasarkan **Macro F1** (0.6062), metrik utama
-yang dipilih pada Bab 7.1.
+yang dipilih pada Bab 7.1. Model dilatih dengan batas maksimal 100 epoch dan
+early stopping; training berhenti di epoch 25, dengan checkpoint terbaik epoch 15.
 
 **Alasan:** Bi-LSTM memberi performa paling seimbang antar kelas. F1 netral
 mencapai 0.3528, lebih tinggi dari SVM (0.2811) dan XGBoost (0.3371). Model ini
@@ -1195,6 +1201,7 @@ streamlit==1.56.0
 
 - [x] Random seed ditetapkan (`42`) di semua library dan split
 - [x] Notebook dapat dijalankan ulang dari awal sampai akhir
+- [x] Training Bi-LSTM memakai batas maksimal 100 epoch + early stopping; hasil run tercatat di `models/val_metrics_dl_final.json`
 - [x] Test set tidak dipakai saat training/tuning; hanya dipakai di notebook 06
 - [x] Versi library tercatat di `requirements.txt`
 - [x] TF-IDF, tokenizer, dan class weight di-fit hanya pada data training
@@ -1231,16 +1238,16 @@ dataset mentah dengan `random_state=42`.
 ### 10.5 Demo Streamlit
 
 Demo menerima ulasan berbahasa Indonesia dan menampilkan sentimen negatif,
-netral, atau positif beserta skor keyakinan. Pengguna dapat memilih tiga model:
-
-- **Bi-LSTM Final** (default, Macro F1 terbaik)
-- **Linear SVM Tuned** (accuracy tertinggi dan paling ringan)
-- **XGBoost Tuned** (pembanding advanced ML)
+netral, atau positif beserta skor keyakinan. Prediksi memakai **satu model
+terbaik** yang dipilih otomatis dari **Val Macro F1 tertinggi**; pengguna tidak
+memilih model secara manual. Berdasarkan hasil evaluasi, model tersebut adalah
+**Bi-LSTM Final** (Macro F1 test 0.6062).
 
 Tombol **Contoh positif / negatif / netral** mengambil satu kalimat acak dari
 dataset sesuai kelasnya. Tabel dan grafik perbandingan model ditampilkan di
-bawah hasil analisis agar lebih mudah dibaca. Bagian **Cek overfitting**
-menampilkan kurva loss dan akurasi Bi-LSTM per epoch serta diagram gap
+bawah hasil analisis sebagai evaluasi, bukan untuk mengganti model prediksi.
+Bagian **Cek overfitting** menampilkan kurva loss dan akurasi Bi-LSTM per epoch
+(maksimal 100 epoch, early stop di epoch 25) serta diagram gap
 train–validation–test untuk ketiga model.
 
 **Menjalankan lokal:**
@@ -1260,9 +1267,10 @@ python -m streamlit run app.py
 **Link demo online:** [isi setelah deploy]
 
 Catatan deployment: model final harus ikut ter-commit. `.gitignore` sudah diberi
-pengecualian untuk empat artefak demo (Bi-LSTM, SVM, XGBoost, dan TF-IDF). Jika
-platform membatasi ukuran dependency, pilih Linear SVM di sidebar; aplikasi tetap
-berjalan tanpa memuat bobot Bi-LSTM.
+pengecualian untuk artefak demo (bobot Bi-LSTM, SVM, XGBoost, dan TF-IDF). Demo
+selalu memuat Bi-LSTM sebagai model prediksi, sehingga `torch` wajib tersedia di
+platform. Jika build gagal karena ukuran PyTorch/CUDA, pasang `torch` versi CPU
+lewat index `https://download.pytorch.org/whl/cpu`.
 
 ## 11. TIMELINE PENGERJAAN (6 MINGGU)
  
@@ -1274,7 +1282,7 @@ Pengerjaan mengikuti urutan lifecycle L → M → O → P dengan satu iterasi pe
 | **2**  | **L** – Data               | Data understanding, EDA (opsional), cleaning, transformasi, splitting (Bab 4–5)                                                                         | Notebook data preparation + repo GitHub dibuat                                               |
 | **3**  | **M** – Model Design       | Rancang & latih Model 1 (baseline) dan Model 2 (advanced); jelaskan hypothesis space & inductive bias (Bab 6.1–6.2)                                     | Hasil baseline & advanced pada validation set. **Checkpoint 2**                              |
 | **4**  | **M → O**                  | Tuning Model 2; desain arsitektur Model 3 (deep learning) dan training pertama (Bab 6.2.4, 6.3.1–6.3.5)                                                 | Model DL berjalan end-to-end (training awal)                                                 |
-| **5**  | **O** – Optimization       | Optimasi Model 3: eksperimen learning rate/batch size/regularisasi, plot loss/metric, diagnosis konvergensi (Bab 6.3.4–6.3.7)                           | Model DL terlatih (≥10 epoch) + tabel eksperimen. **Checkpoint 3**                           |
+| **5**  | **O** – Optimization       | Optimasi Model 3: eksperimen learning rate/batch size/regularisasi, plot loss/metric, diagnosis konvergensi (Bab 6.3.4–6.3.7)                           | Model DL terlatih (maks. 100 epoch + early stopping) + tabel eksperimen. **Checkpoint 3**                           |
 | **6**  | **P** – Predict & Evaluate | Evaluasi test set, perbandingan 3 model, error analysis, iterasi perbaikan, kesimpulan, video, finalisasi repo (Bab 7–10)                               | Laporan final + GitHub + video + presentasi                                                  |
  
 **Catatan untuk dosen:**
@@ -1346,7 +1354,7 @@ Referensi resmi: [Transforming our world: the 2030 Agenda for Sustainable Develo
 | Tugas ML (Target & jenis tugas) | *Supervised Learning* — Klasifikasi Teks Multikelas (*Multiclass Text Classification / NLP*). **Target ($Y$):** label sentimen ulasan (kolom `sentiment`) dengan tiga kelas: **positif**, **netral**, **negatif**, diprediksi dari teks ulasan (kolom `content`). |
 | Objective & metrik utama | **Objective:** Meminimalkan *hinge loss* + regularisasi L2 (Linear SVM) serta *multi-class log-loss* / *categorical cross-entropy* (XGBoost dan Bi-LSTM). **Metrik Utama:** *F1-Score* (Weighted/Macro) dan *Accuracy*, dilengkapi *Precision*, *Recall*, dan *Confusion Matrix*. |
 | Dataset (sumber, URL, ukuran, jenis data) | **Sumber:** Kaggle, *Indonesian AI Mobile Apps Sentiment Dataset (2026)* (khairan7). **URL:** https://www.kaggle.com/datasets/khairan7/indonesian-ai-mobile-apps-sentiment-dataset-2026. **Ukuran:** 29.198 baris × 15 kolom, ±6,6 MB, ulasan Juni 2023 – November 2026. Distribusi label: positif 13.921 (47,7%), negatif 10.707 (36,7%), netral 4.570 (15,7%). **Jenis Data:** Teks/NLP, CSV UTF-8 (`indonesian_ai_chatbots_reviews.csv`). |
-| Rencana tiga model (baseline / advanced / deep learning) | 1. **Baseline:** *Linear Support Vector Machine (Linear SVM)* dengan fitur **TF-IDF**.<br>2. **Advanced:** **XGBoost** dengan fitur TF-IDF dan fitur numerik tambahan (`contentLength`, `n_excl`), di-*tuning* dengan *hyperparameter tuning*.<br>3. **Deep Learning:** **Bidirectional LSTM (Bi-LSTM)** dengan *Word Embedding*, dilatih minimal 10 *epoch* (optimizer Adam/AdamW, regularisasi *Dropout*). |
+| Rencana tiga model (baseline / advanced / deep learning) | 1. **Baseline:** *Linear Support Vector Machine (Linear SVM)* dengan fitur **TF-IDF**.<br>2. **Advanced:** **XGBoost** dengan fitur TF-IDF dan fitur numerik tambahan (`contentLength`, `n_excl`), di-*tuning* dengan *hyperparameter tuning*.<br>3. **Deep Learning:** **Bidirectional LSTM (Bi-LSTM)** dengan *Word Embedding*, dilatih maksimal 100 *epoch* dengan *early stopping* (optimizer AdamW, regularisasi *Dropout*). |
 | Risiko & pertimbangan etika (bias, privasi) | **Privasi:** ulasan publik tetapi memuat `userName`; kolom identitas tidak digunakan dan analisis dilakukan agregat. **Bias representasi:** ulasan Play Store cenderung didominasi pengalaman ekstrem, sarkasme, dan bahasa gaul. **Kualitas label:** label diturunkan dari rating bintang, bukan anotasi manual, sehingga ada *noise* label. Ditemukan 5.666 teks duplikat (19,4%) yang ditangani melalui deduplikasi sebelum splitting. **Dampak salah prediksi:** keluhan negatif yang terprediksi positif dapat membuat bug kritis terabaikan; dimitigasi dengan F1-Score dan *confusion matrix*. |
 | Referensi awal (minimal 2) | 1. Minaee, S., Kalchbrenner, N., Cambria, E., Nikzad, N., Chenaghlu, M., & Gao, J. (2021). Deep Learning–based Text Classification: A Comprehensive Review. *ACM Computing Surveys (CSUR)*, 54(3), 1–40.<br>2. Chen, T., & Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 785–794.<br>3. Goodfellow, I., Bengio, Y., & Courville, A. (2016). *Deep Learning*. MIT Press. |
 

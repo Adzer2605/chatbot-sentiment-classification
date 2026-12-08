@@ -22,7 +22,10 @@ LABELS = ("negatif", "netral", "positif")
 MODEL_FILES = {
     "Bi-LSTM (Final)": {
         "family": "Deep Learning",
-        "description": "2-layer Bi-LSTM, 1.182.595 parameter. Macro F1 test tertinggi.",
+        "description": (
+            "2-layer Bi-LSTM, 1.182.595 parameter. Dilatih maksimal 100 epoch "
+            "dengan early stopping; model terbaik menurut Val Macro F1."
+        ),
     },
     "Linear SVM (Tuned)": {
         "family": "Baseline",
@@ -37,6 +40,28 @@ MODEL_FILES = {
 EXAMPLES_PATH = ROOT / "assets" / "example_reviews.json"
 RAW_DATA_PATH = ROOT / "data" / "indonesian_ai_chatbots_reviews.csv"
 
+VAL_METRIC_FILES = {
+    "Bi-LSTM (Final)": "val_metrics_dl_final.json",
+    "Linear SVM (Tuned)": "val_metrics_baseline_tuned.json",
+    "XGBoost (Tuned)": "val_metrics_advanced_tuned.json",
+}
+
+
+@st.cache_data
+def pick_best_model() -> str:
+    best_name = "Bi-LSTM (Final)"
+    best_f1 = -1.0
+    for name, filename in VAL_METRIC_FILES.items():
+        path = ROOT / "models" / filename
+        if not path.exists():
+            continue
+        with open(path, encoding="utf-8") as file:
+            value = float(json.load(file).get("val_macro_f1", -1.0))
+        if value > best_f1:
+            best_name = name
+            best_f1 = value
+    return best_name
+
 
 @st.cache_data
 def load_metrics() -> dict[str, dict]:
@@ -49,12 +74,12 @@ def load_metrics() -> dict[str, dict]:
 
 
 @st.cache_data
-def load_training_history() -> dict:
+def load_dl_metrics() -> dict:
     path = ROOT / "models" / "val_metrics_dl_final.json"
     if not path.exists():
         return {}
     with open(path, encoding="utf-8") as file:
-        return json.load(file).get("history", {})
+        return json.load(file)
 
 
 @st.cache_data
@@ -212,7 +237,8 @@ def render_model_comparison(metrics: dict[str, dict]) -> None:
     st.subheader("Perbandingan model pada test set")
     st.caption(
         "Dievaluasi sekali pada 3.399 ulasan test yang tidak dipakai untuk "
-        "training maupun tuning. Waktu inferensi diukur untuk seluruh test set."
+        "training maupun tuning. Tabel ini hanya untuk evaluasi; prediksi di atas "
+        "memakai model terbaik yang dipilih dari Val Macro F1."
     )
     st.dataframe(
         frame,
@@ -230,7 +256,7 @@ def render_model_comparison(metrics: dict[str, dict]) -> None:
 
     best = max(rows, key=lambda row: row["macro_f1"])
     st.markdown(
-        f"**Model terbaik menurut Macro F1:** {best['model']} "
+        f"**Model dengan Macro F1 test tertinggi:** {best['model']} "
         f"({best['macro_f1']:.4f}). Linear SVM unggul pada accuracy, tetapi Macro F1 "
         "dipakai sebagai metrik utama karena kelas netral hanya 16,33% dari test set."
     )
@@ -281,7 +307,9 @@ def render_model_comparison(metrics: dict[str, dict]) -> None:
 
 
 def render_overfitting_check() -> None:
-    history = load_training_history()
+    dl_metrics = load_dl_metrics()
+    history = dl_metrics.get("history", {})
+    best_checkpoint = dl_metrics.get("best_epoch")
     summary = load_overfitting_summary()
     if not history and not summary:
         return
@@ -297,7 +325,7 @@ def render_overfitting_check() -> None:
         epochs = history.get("epoch", [])
         val_loss = history.get("val_loss", [])
         if epochs and val_loss:
-            best_epoch = int(epochs[int(np.argmin(val_loss))])
+            loss_min_epoch = int(epochs[int(np.argmin(val_loss))])
             best_loss = float(np.min(val_loss))
 
             loss_frame = pd.DataFrame(
@@ -333,10 +361,17 @@ def render_overfitting_check() -> None:
                 )
             )
             best_rule = (
-                alt.Chart(pd.DataFrame({"Epoch": [best_epoch]}))
+                alt.Chart(pd.DataFrame({"Epoch": [loss_min_epoch]}))
                 .mark_rule(color="#DC2626", strokeDash=[5, 4])
                 .encode(x="Epoch:Q")
             )
+            checkpoint_rule = None
+            if best_checkpoint:
+                checkpoint_rule = (
+                    alt.Chart(pd.DataFrame({"Epoch": [int(best_checkpoint)]}))
+                    .mark_rule(color="#16A34A", strokeDash=[5, 4])
+                    .encode(x="Epoch:Q")
+                )
 
             acc_frame = pd.DataFrame(
                 {
@@ -378,20 +413,30 @@ def render_overfitting_check() -> None:
             loss_col, acc_col = st.columns(2)
             with loss_col:
                 st.markdown("**Bi-LSTM — loss per epoch**")
+                loss_layers = loss_chart + best_rule
+                if checkpoint_rule is not None:
+                    loss_layers = loss_layers + checkpoint_rule
                 st.altair_chart(
-                    (loss_chart + best_rule).properties(height=300),
+                    loss_layers.properties(height=300),
                     width="stretch",
                 )
             with acc_col:
                 st.markdown("**Bi-LSTM — akurasi per epoch**")
-                st.altair_chart(acc_chart.properties(height=300), width="stretch")
+                acc_layers = acc_chart
+                if checkpoint_rule is not None:
+                    acc_layers = acc_layers + checkpoint_rule
+                st.altair_chart(acc_layers.properties(height=300), width="stretch")
 
             st.caption(
-                f"Garis putus-putus menandai val loss minimum pada epoch "
-                f"{best_epoch} ({best_loss:.4f}). Setelah itu val loss naik ke "
-                f"{val_loss[-1]:.4f} pada epoch {epochs[-1]}, sementara train loss "
-                f"turun ke {history['train_loss'][-1]:.4f}. Jarak train–validation "
-                f"yang melebar adalah bukti overfitting."
+                f"Garis merah = val loss minimum pada epoch {loss_min_epoch} "
+                f"({best_loss:.4f}). Garis hijau = checkpoint terbaik epoch "
+                f"{best_checkpoint} (Val Macro F1 "
+                f"{dl_metrics.get('val_macro_f1', float('nan')):.4f}). Training "
+                f"berhenti di epoch {epochs[-1]} dari batas maksimal "
+                f"{dl_metrics.get('max_epochs', '—')} epoch. Setelah epoch "
+                f"{loss_min_epoch}, val loss naik ke {val_loss[-1]:.4f} sementara "
+                f"train loss turun ke {history['train_loss'][-1]:.4f}. Jarak "
+                f"train–validation yang melebar adalah bukti overfitting."
             )
 
     if summary:
@@ -510,17 +555,14 @@ def main() -> None:
     )
 
     metrics = load_metrics()
+    best_model_name = pick_best_model()
 
     with st.sidebar:
-        st.header("Pengaturan")
-        model_name = st.selectbox(
-            "Model klasifikasi",
-            options=list(MODEL_FILES),
-            format_func=lambda name: f"{name} · {MODEL_FILES[name]['family']}",
-        )
-        st.caption(MODEL_FILES[model_name]["description"])
+        st.header("Model terbaik")
+        st.markdown(f"**{best_model_name}**")
+        st.caption(MODEL_FILES[best_model_name]["description"])
 
-        model_metrics = metrics.get(model_name)
+        model_metrics = metrics.get(best_model_name)
         if model_metrics:
             st.metric("Macro F1 (test)", f"{model_metrics['macro_f1']:.4f}")
             st.metric("Accuracy (test)", f"{model_metrics['accuracy']:.4f}")
@@ -528,6 +570,11 @@ def main() -> None:
                 f"Weighted F1 {model_metrics['weighted_f1']:.4f} · "
                 f"Inferensi {model_metrics['inference_time_sec']:.2f} s / 3.399 ulasan"
             )
+
+        st.caption(
+            "Model dipilih dari Val Macro F1 tertinggi. Prediksi memakai model ini "
+            "saja, tanpa pemilihan model manual."
+        )
 
         st.divider()
         st.subheader("Dataset")
@@ -541,6 +588,7 @@ def main() -> None:
         "Masukkan ulasan aplikasi AI chatbot berbahasa Indonesia. Model akan "
         "memprediksi sentimen **negatif**, **netral**, atau **positif**."
     )
+    st.caption(f"Prediksi memakai model terbaik: **{best_model_name}**.")
 
     st.text_area(
         "Ulasan",
@@ -568,7 +616,7 @@ def main() -> None:
         else:
             try:
                 with st.spinner("Menjalankan model..."):
-                    cleaned, probabilities = predict(text, model_name)
+                    cleaned, probabilities = predict(text, best_model_name)
             except Exception as exc:
                 st.error(f"Model gagal dimuat atau dijalankan: {exc}")
             else:
@@ -596,7 +644,7 @@ def main() -> None:
 
                     render_probabilities(probabilities)
 
-                    if model_name == "Linear SVM (Tuned)":
+                    if best_model_name == "Linear SVM (Tuned)":
                         st.caption(
                             "Linear SVM tidak menghasilkan probabilitas terkalibrasi. "
                             "Nilai di atas adalah softmax dari decision score, jadi "

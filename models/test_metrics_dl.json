@@ -27,8 +27,8 @@
       "support": 1379
     }
   },
-  "train_time_sec": 15.161292791366577,
-  "inference_time_sec": 0.761469500000203,
+  "train_time_sec": 26.245952367782593,
+  "inference_time_sec": 0.7809644999999819,
   "n_samples": 3399,
-  "optimization_time_sec": 75.55029392242432
+  "optimization_time_sec": 83.35132384300232
 }

@@ -28,7 +28,7 @@
     }
   },
   "train_time_sec": 7.727503299713135,
-  "inference_time_sec": 0.08667209999975967,
+  "inference_time_sec": 0.10178150000001551,
   "n_samples": 3399,
   "optimization_time_sec": 326.62039732933044
 }
