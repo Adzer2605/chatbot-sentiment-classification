@@ -13,6 +13,7 @@ Rindy Cantika Agustina Putri
 - **Dosen Pengampu:** Gus Nanang Syaifuddin, S.Kom., M.Kom.  
 - **Tahun Akademik:** 2026/2027
 - **Link GitHub Repository:** https://github.com/Adzer2605/chatbot-sentiment-classification.git
+- **Link Demo Streamlit:** https://sentimen-ulasan-ai.streamlit.app
 - **Link Video Pembahasan:** [URL Video (YouTube/Drive)]  
 - **SDG yang Dipilih:** SDG 9 – Industri, Inovasi, dan Infrastruktur  
 - **Target SDG yang Relevan:** Target 9.5 – Meningkatkan penelitian ilmiah dan kemampuan teknologi sektor industri
@@ -1262,9 +1263,9 @@ python -m streamlit run app.py
 2. Buka https://share.streamlit.io dan pilih **New app**.
 3. Pilih repository, branch `main`, dan main file `app.py`.
 4. Deploy. Streamlit akan membaca `requirements.txt` dan `runtime.txt`.
-5. Setelah deploy, isi link demo di halaman informasi proyek.
+5. Setelah deploy, salin URL app ke bagian **Link demo online** di README.
 
-**Link demo online:** [isi setelah deploy]
+**Link demo online:** https://sentimen-ulasan-ai.streamlit.app
 
 Catatan deployment: model final harus ikut ter-commit. `.gitignore` sudah diberi
 pengecualian untuk artefak demo (bobot Bi-LSTM, SVM, XGBoost, dan TF-IDF). Demo
