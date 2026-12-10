@@ -14,7 +14,7 @@ Rindy Cantika Agustina Putri
 - **Tahun Akademik:** 2026/2027
 - **Link GitHub Repository:** https://github.com/Adzer2605/chatbot-sentiment-classification.git
 - **Link Demo Streamlit:** https://sentimen-ulasan-ai.streamlit.app
-- **Link Video Pembahasan:** [URL Video (YouTube/Drive)]  
+- **Link Video Pembahasan:** https://youtu.be/vJm427EQyzk  
 - **SDG yang Dipilih:** SDG 9 – Industri, Inovasi, dan Infrastruktur  
 - **Target SDG yang Relevan:** Target 9.5 – Meningkatkan penelitian ilmiah dan kemampuan teknologi sektor industri
 ## 0. KERANGKA ML LIFECYCLE (L-M-O-P)
@@ -1116,7 +1116,7 @@ dipilih, bukan semuanya sudah dikerjakan.
 - [x] Membuat web application (Streamlit) — sudah tersedia di `app.py`
 - [ ] Membuat API (Flask/FastAPI)
 - [ ] Containerization dengan Docker
-- [ ] Deploy ke cloud (Streamlit Community Cloud)
+- [x] Deploy ke cloud (Streamlit Community Cloud)
 
 **Optimization:**
 
