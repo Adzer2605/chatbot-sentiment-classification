@@ -368,7 +368,14 @@ y_pred_val_baseline = model_baseline.predict(X_val_tfidf)
 - max_iter: 2000
 - random_state: 42
 ```
- 
+
+**Skor validasi sebelum vs sesudah tuning (`val.csv`):**
+
+| Model | Train Acc | Val Acc | Train–Val Gap | Val Macro Prec | Val Macro Rec | Val Macro F1 | Val Weighted F1 |
+|-------|-----------|---------|---------------|----------------|---------------|--------------|-----------------|
+| Linear SVM (Initial) | 0.9490 | 0.6530 | 29.60 poin | 0.5704 | 0.5706 | 0.5703 | 0.6495 |
+| **Linear SVM (Tuned)** | **0.8505** | **0.6763** | **17.42 poin** | **0.5849** | **0.5829** | **0.5815** | **0.6658** |
+
 #### 6.1.5 Hasil Awal **[O → P]**
  
 **Hasil evaluasi awal pada validation set (3.398 sampel; test set tidak dipakai):**
@@ -391,7 +398,7 @@ y_pred_val_baseline = model_baseline.predict(X_val_tfidf)
 Model membedakan kelas positif (F1 0.7324) dan negatif (F1 0.7199) dengan cukup baik, tetapi lemah pada kelas netral (F1 0.2585). Terdapat gap besar sebesar 29,60 poin persentase antara skor training (0.9490) dan validasi (0.6530), yang mengindikasikan overfitting pada ruang fitur 20.000 dimensi dengan regularisasi default C=1.0.
 
 **Hasil Tuning Baseline (`notebooks/04_tuning_baseline_ml.ipynb`, Minggu 4):**  
-Dilakukan `GridSearchCV` 5-Fold Stratified CV pada `train.csv` (60 kandidat × 5 fold = 300 fit; `40.55s`) dengan parameter terbaik `tfidf__max_features=15000`, `tfidf__min_df=3`, `clf__C=0.2`, dan `clf__loss='squared_hinge'` (**Best 5-Fold CV Macro F1: 0.5824**). Pada `val.csv` (`test.csv` tidak dipakai), skor meningkat menjadi **Train Accuracy 0.8505**, **Val Accuracy 0.6763** (+2,33 poin), **Val Macro F1 0.5815** (+1,12 poin), dan **Val Weighted F1 0.6658**, sementara *gap* train–val turun dari 29,60 poin menjadi 17,42 poin. Model tersimpan di `models/baseline_linear_svm_tuned.joblib`.
+Dilakukan `GridSearchCV` 5-Fold Stratified CV pada `train.csv` (60 kandidat × 5 fold = 300 fit; `40.55s`) dengan parameter terbaik `tfidf__max_features=15000`, `tfidf__min_df=3`, `clf__C=0.2`, dan `clf__loss='squared_hinge'` (**Best 5-Fold CV Macro F1: 0.5824**). Pada `val.csv` (`test.csv` tidak dipakai), **Val Accuracy naik ke 0.6763** (+2,33 poin), **Val Macro F1 ke 0.5815** (+1,12 poin), dan **Val Weighted F1 ke 0.6658**, sementara **Train Accuracy turun ke 0.8505** karena regularisasi lebih kuat. *Gap* train–val turun dari 29,60 poin menjadi 17,42 poin. Model tersimpan di `models/baseline_linear_svm_tuned.joblib`.
  
 ### 6.2 Model 2 — ML / Advanced Model
  
@@ -622,6 +629,15 @@ Dataset terdiri dari teks ulasan pendek berurutan (`MAX_LEN=64` token) dengan ba
 | Exp-2 | 5e-4 | 32 | Drop 0.4/0.5, WD 5e-4 | 10 | 0.9225 | **0.6551** | 0.5901 | **0.6630** | 23.66s |
 | Exp-3 | 8e-4 | 128 | Drop 0.35/0.45, WD 3e-4, LS 0.05 | 7 | **0.9138** | 0.6421 | 0.5890 | 0.6572 | **9.12s** |
 
+**Skor validasi sebelum vs sesudah tuning (`val.csv`):**
+
+| Model | Train Acc | Val Acc | Train–Val Gap | Val Macro Prec | Val Macro Rec | Val Macro F1 | Val Weighted F1 |
+|-------|-----------|---------|---------------|----------------|---------------|--------------|-----------------|
+| Bi-LSTM (Initial, 5 epoch) | 0.7429 | **0.6548** | **8.81 poin** | 0.5858 | 0.5825 | 0.5829 | 0.6575 |
+| **Bi-LSTM (Tuned, 25 epoch)** | 0.8495 | 0.6486 | 20.09 poin | **0.5957** | **0.5930** | **0.5912** | **0.6608** |
+
+> **Catatan:** angka *Initial* berasal dari sanity check 5 epoch (Adam, tanpa scheduler/early stopping), sedangkan *Tuned* adalah model final `Exp-1` yang dilatih maksimal 100 epoch dan berhenti di epoch 25. Perbandingan ini mencakup perubahan durasi training dan callback, bukan hanya hyperparameter.
+
 **Alasan Pemilihan Konfigurasi Final (`Exp-1`):**  
 Sesuai fokus masalah pada dataset *imbalanced* (Bab 3.2 & Bab 7.1), metrik utama pemodelan adalah **Val Macro F1**. `Exp-1` (`lr=1e-3`, `batch_size=64`, `dropout=0.3/0.4`, `weight_decay=1e-4`) mencapai **Val Macro F1 tertinggi (`0.5912`)** dibanding `Exp-2` (`0.5901`) dan `Exp-3` (`0.5890`), sehingga dipilih untuk pelatihan model final dengan maksimal 100 epoch dan early stopping. (`Exp-2` tetap dicatat sebagai kandidat alternatif yang unggul pada `Val Accuracy` `0.6551` dan `Val Loss` lebih rendah `0.9225`).
 
@@ -669,7 +685,7 @@ Plot **Training & Validation Loss** serta **Accuracy & Macro F1 per Epoch** ters
 | 20 | 3.125e-5 | 0.5258 | 1.1466 | 0.7932 | 0.6469 | 0.5854 |
 | 25 | 1.5625e-5 | **0.5136** | 1.1439 | **0.7954** | 0.6442 | 0.5857 |
 
-*Evaluasi model final (`best_epoch=15`, training berhenti di epoch 25 karena early stopping) pada `val.csv` (3.398 sampel):* **Val Accuracy 0.6486**, **Val Macro Precision 0.5957**, **Val Macro Recall 0.5930**, **Val Macro F1 0.5912**, **Val Weighted F1 0.6608** (`negatif` F1 `0.7207`, `netral` F1 `0.3168`, `positif` F1 `0.7359`; `train_accuracy` pasca-early-stop `0.8495`).
+*Evaluasi model final (`best_epoch=15`, training berhenti di epoch 25 karena early stopping) pada `val.csv` (3.398 sampel):* **Val Accuracy 0.6486**, **Val Macro Precision 0.5957**, **Val Macro Recall 0.5930**, **Val Macro F1 0.5912** (+0,83 poin vs initial `0.5829`), **Val Weighted F1 0.6608** (`negatif` F1 `0.7207`, `netral` F1 `0.3168`, `positif` F1 `0.7359`; `train_accuracy` pasca-early-stop `0.8495`).
 
 **Diagnosis Training:**
 
